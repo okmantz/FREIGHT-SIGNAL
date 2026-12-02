@@ -124,19 +124,26 @@ export function selectAlternates(zm, args) {
   }
   if (ranked.length < 2) return null;
   const minSep = Math.max(4, ideal * 0.8);
-  const first = ranked[0];
+  let first = ranked[0];
   let second = ranked.slice(1).find(c => calculateDistanceMiles(first.lat, first.lng, c.lat, c.lng) >= minSep) || ranked[1];
   // v21 (Auto Rescue / "Reshuffle wider"): carriers search by state as well as by city, so when both alternates sit in the load's own state, swap the
   // second for the best market across the state line, as long as it is a real freight market (score at least 40% of the best pick) and not a near copy of the first.
   if (args.crossState) {
     const home = String(args.centerState || '').trim().toUpperCase();
-    const sameHome = (c) => String(c.state || '').trim().toUpperCase() === home;
-    if (home && sameHome(first) && sameHome(second)) {
-      const alt = ranked.find(c => !sameHome(c) && c.score >= ranked[0].score * 0.4 && calculateDistanceMiles(first.lat, first.lng, c.lat, c.lng) >= minSep);
-      if (alt) second = alt;
-    } else if (home && !sameHome(first) && !sameHome(second)) {
+    const st = (c) => String(c.state || '').trim().toUpperCase();
+    const sameHome = (c) => st(c) === home;
+    const used = new Set((args.usedStates || []).map(x => String(x).toUpperCase()));   // states earlier reshuffles already tried
+    const good = (c) => c.score >= ranked[0].score * 0.2 && c.key !== first.key && calculateDistanceMiles(first.lat, first.lng, c.lat, c.lng) >= minSep;
+    const foreign = ranked.filter(c => !sameHome(c) && good(c));
+    // v24: prefer a state no earlier reshuffle used, so every round puts the load in front of carriers searching a NEW state; else the best market across the line.
+    const fresh = foreign.find(c => !used.has(st(c))) || foreign[0];
+    if (home && sameHome(first) && sameHome(second)) { if (fresh) second = fresh; }
+    else if (home && !sameHome(first) && !sameHome(second)) {
       const alt = ranked.find(c => sameHome(c) && c.score >= ranked[0].score * 0.4 && c.key !== first.key);
       if (alt) second = alt;                                          // both picks left the state: keep one at home so the original market stays covered
+    } else if (home && fresh && used.size) {                          // one pick is already across the line: swap it if its state was already tried and a fresh state exists
+      const f = sameHome(first) ? second : first;
+      if (used.has(st(f)) && !used.has(st(fresh)) && fresh.key !== f.key) { if (sameHome(first)) second = fresh; else first = fresh; }
     }
   }
   return { picks: [first, second], ring, pinned: false, ranked };
@@ -168,7 +175,7 @@ export function widenStrategy(st, reach = 1) {
  * `quality.weird` is what decides whether the auto-build asks you first ("Auto-build 3x3" in System -> Matrix).
  */
 /** exclude: array of "city|st" market keys that must not be picked (used by "try different cities" so the rebuild moves on). */
-export function planMatrix({ source, zipMap, inquiries, coverLog = [], settings = DEFAULT_SETTINGS, exclude = [], now = new Date(), reach = 1, crossState = false }) {
+export function planMatrix({ source, zipMap, inquiries, coverLog = [], settings = DEFAULT_SETTINGS, exclude = [], now = new Date(), reach = 1, crossState = false, usedStates = [] }) {
   if (!zipMap || !zipMap.size) return { ok: false, error: 'ZIP Map sheet is missing.' };
   const warnings = [];
   const rec = reconcileManualLane(source, zipMap);
@@ -186,9 +193,9 @@ export function planMatrix({ source, zipMap, inquiries, coverLog = [], settings 
   if (reach > 1) lane.strategy = widenStrategy(lane.strategy, reach);
   const pins = exclude.length ? {} : (settings.matrixPins || {});
   const ex = exclude.length ? new Set(exclude) : null;
-  const oSel = selectAlternates(zipMap, { centerCity: o0.city, centerState: o0.state, centerZip: o0.zip, otherCity: d0.city, otherState: d0.state, selectingOrigin: true, strategy: lane.strategy, attr, caches, exclude: ex, crossState, pins: pins[pinKey(o0.city, o0.state)] });
+  const oSel = selectAlternates(zipMap, { centerCity: o0.city, centerState: o0.state, centerZip: o0.zip, otherCity: d0.city, otherState: d0.state, selectingOrigin: true, strategy: lane.strategy, attr, caches, exclude: ex, crossState, usedStates, pins: pins[pinKey(o0.city, o0.state)] });
   if (!oSel) return { ok: false, error: 'Could not find two distinct origin alternatives anywhere in ZIP Map.' };
-  const dSel = selectAlternates(zipMap, { centerCity: d0.city, centerState: d0.state, centerZip: d0.zip, otherCity: o0.city, otherState: o0.state, selectingOrigin: false, strategy: lane.strategy, attr, caches, exclude: ex, crossState, pins: pins[pinKey(d0.city, d0.state)] });
+  const dSel = selectAlternates(zipMap, { centerCity: d0.city, centerState: d0.state, centerZip: d0.zip, otherCity: o0.city, otherState: o0.state, selectingOrigin: false, strategy: lane.strategy, attr, caches, exclude: ex, crossState, usedStates, pins: pins[pinKey(d0.city, d0.state)] });
   if (!dSel) return { ok: false, error: 'Could not find two distinct destination alternatives anywhere in ZIP Map.' };
   const toLoc = (a) => ({ city: a.city, state: a.state, zip: a.zip, miles: a.miles });
   const reasons = [];

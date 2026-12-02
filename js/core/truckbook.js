@@ -9,6 +9,7 @@ import { equipFits, resolveSpot, zipMiles, emailOf, phoneOf, oneLine, stateCode,
 import { equipFromText, equipLabel } from './equipment.js';
 import { normalizeZip, normalizeText } from './util.js';
 import { parseMcDot } from './resources.js';
+import { roadMilesFromStraight } from './lanes.js';
 
 export const STATES = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '));
 export const FRESH_FULL_HOURS = 4;          // a truck reported in the last 4 hours is as fresh as it gets
@@ -230,8 +231,9 @@ export function scoreTruck(load, truck, ctx = {}) {
   if (df === 'late') return null;
   const reasons = []; let score = 0;
   // 1. deadhead: the closer the truck, the better
-  const dh = dead === null || dead === undefined ? 60 : dead;
-  score += Math.max(0, 40 - (dh / radius) * 40);
+  // v24: the truck drives roads, not a straight line: score and show the road distance (the radius test above stays on the straight line)
+  const dh = dead === null || dead === undefined ? 60 : roadMilesFromStraight(dead);
+  score += Math.max(0, 40 - (dh / (radius * 1.2)) * 40);
   reasons.push(dead === 0 ? 'in ' + placeText(truck.oCity, truck.oState) : dead === null || dead === undefined ? 'same origin state' : Math.round(dh) + ' mi from pickup');
   // 2. freshness
   const fr = freshness(truck, now); score += fr * 25;
@@ -255,7 +257,7 @@ export function scoreTruck(load, truck, ctx = {}) {
   const key = carrierKey({ mc: truck.mc, email: truck.email });
   const contacted = !!(key && ctx.contactedKeys && ctx.contactedKeys.has(key));
   if (contacted) reasons.push('already contacted on this load');
-  return { truck, score: Math.round(score * 10) / 10, deadhead: dead === null || dead === undefined ? null : Math.round(dead), fresh: fr, dateFit: df, destOpen: truck.destOpen, contacted, reasons, tier: score >= 70 ? 'hot' : score >= 45 ? 'good' : 'maybe' };
+  return { truck, score: Math.round(score * 10) / 10, deadhead: dead === null || dead === undefined ? null : Math.round(roadMilesFromStraight(dead)), fresh: fr, dateFit: df, destOpen: truck.destOpen, contacted, reasons, tier: score >= 70 ? 'hot' : score >= 45 ? 'good' : 'maybe' };
 }
 
 /** Every truck that can take this load, best first. */

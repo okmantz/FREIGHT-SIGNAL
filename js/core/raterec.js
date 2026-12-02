@@ -11,6 +11,7 @@ import { zipMiles, median, roundTo, stateCode, DAY, HOUR, money } from './netcom
 import { normalizeZip, normalizeText, safeNumeric } from './util.js';
 import { equipFamily } from './netcommon.js';
 import { laneDifficulty } from './corridor.js';
+import { pickupAt } from './difficulty.js';
 
 // Rule of thumb for a dry van, used when there is nothing of your own to go on: about $2 a mile plus a little on top
 // (a 700 mile haul usually pays around $1,600). The "little on top" is a flat amount, so short hauls pay more per mile and long hauls a bit less.
@@ -89,19 +90,28 @@ export function suggestRate(load, ctx = {}) {
     pts.push({ rate: ruleOfThumbRate(rm, load.equip), w: 1, tag: 'fallback' }); fallback = true;
     basis.push('A rough per-mile table (about $2 a mile plus a little, ' + rm.toLocaleString('en-US') + ' mi), because you have no covers, quotes or DAT average for this lane yet');
   }
+  // v24: outliers. One typo'd quote or a stale cover on a different lane must not drag the number: anything far from the weighted median counts a quarter as much.
+  const wmedian = (arr) => { const a = [...arr].sort((x, y) => x.rate - y.rate); const tot = a.reduce((n, p) => n + p.w, 0); let acc = 0; for (const p of a) { acc += p.w; if (acc >= tot / 2) return p.rate; } return a[a.length - 1].rate; };
+  let trimmed = 0;
+  if (pts.length >= 3) { const med = wmedian(pts); for (const p of pts) if (p.tag !== 'dat' && (p.rate < med * 0.7 || p.rate > med * 1.4)) { p.w *= 0.25; trimmed++; } }
+  if (trimmed) basis.push(trimmed + ' number' + (trimmed === 1 ? '' : 's') + ' far from the rest counted for less');
   const wsum = pts.reduce((s, p) => s + p.w, 0);
   let rate = pts.reduce((s, p) => s + p.rate * p.w, 0) / wsum;
   // difficulty premium: only the part not already explained by your own results on exactly this lane
   const diff = laneDifficulty(load, { zipMap, settings });
   const premium = diff.premium * (1 - Math.min(1, sameWeight / 3));
   if (premium > 0.005) { rate *= 1 + premium; basis.push('Hard lane: +' + Math.round(premium * 100) + '% (' + diff.notes.join('; ').toLowerCase() + ')'); }
+  // v24: time pressure. A truck that must be found for a pickup today costs more than one found for next week. (Never a discount: waiting is not rewarded here.)
+  const pu = pickupAt(load); let urgency = 0;
+  if (Number.isFinite(pu)) { const hrs = (pu - now) / HOUR; urgency = hrs <= 6 ? 0.08 : hrs <= 24 ? 0.05 : hrs <= 48 ? 0.02 : 0; }
+  if (urgency) { rate *= 1 + urgency; basis.push('Pickup is close: +' + Math.round(urgency * 100) + '%'); }
   rate = roundTo(rate, 25);
   const rates = pts.map(p => p.rate).sort((a, b) => a - b);
   const spread = rates.length > 1 ? (rates[rates.length - 1] - rates[0]) / 2 : rate * 0.08;
   const band = Math.max(rate * 0.05, Math.min(spread, rate * 0.15));
   const strong = ownN + quoteN;
   const confidence = fallback ? 'low' : strong >= 4 || (sameWeight >= 3 && strong >= 2) ? 'high' : strong >= 1 || dat > 0 && pts.some(p => p.tag === 'dat' && p.w >= 2) ? 'medium' : 'low';
-  return { rate, low: roundTo(rate - band, 25), high: roundTo(rate + band, 25), confidence, basis, miles: miles === null ? null : Math.round(miles), sources: { covers: ownN, quotes: quoteN, dat: dat > 0, team: !!tl, fallback }, premium: Math.round(premium * 100) / 100 };
+  return { rate, low: roundTo(rate - band, 25), high: roundTo(rate + band, 25), confidence, basis, miles: miles === null ? null : Math.round(miles), sources: { covers: ownN, quotes: quoteN, dat: dat > 0, team: !!tl, fallback }, premium: Math.round(premium * 100) / 100, urgency, trimmed };
 }
 function laneMilesOf(l, e, zipMap) { const m = laneMiles(l, zipMap); return m > 0 ? m : safeNumeric(e.miles) || 0; }
 

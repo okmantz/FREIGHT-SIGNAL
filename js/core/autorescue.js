@@ -217,7 +217,7 @@ export const repliesOn = (load, rescue, ctx) => { const ids = idsOf(load, rescue
 // ------------------------------------------------------------------------------------------------ reshuffling the DAT postings
 /**
  * Should the nine DAT postings get new cities (and nearby states) now? null = no, or { level, reach, crossState, replies }.
- *  - only from the 30 minute mark on, at most every 25 min (12 on Fast), and at most `rescueMaxReshuffles` times
+ *  - only from the 30 minute mark on, at most every 25 min (12 on Fast), and then again every 25 min (no lifetime cap; reach widens for `rescueMaxReshuffles` rounds, then starts over)
  *  - not while the postings are working: first time only if fewer than 3 replies; later only if NO new reply came in since the last reshuffle
  *  - each time reaches further (reach 1.0, 1.3, 1.6 ... up to 2.4 x the lane class's normal distance) and always tries to include at least one market across a state line
  * The caller does the reshuffle (it needs the store); the postings change in the app, and DAT only changes when the new CSV is uploaded.
@@ -225,11 +225,15 @@ export const repliesOn = (load, rescue, ctx) => { const ids = idsOf(load, rescue
 export function reshuffleDecision(stage, rescue, load, ctx = {}) {
   if (!['expand', 'commercial', 'team', 'cycle'].includes(stage)) return null;
   const now = ctx.now || Date.now(); const level = Number(rescue.reshuffles) || 0; const pace = paceOf(rescue);
-  if (level >= cfg(ctx.settings, 'rescueMaxReshuffles')) return null;
   if (rescue.lastReshuffleAt && now - rescue.lastReshuffleAt < (25 * MIN) / pace) return null;
   const replies = repliesOn(load, rescue, ctx);
+  // v24: Auto Rescue keeps reshuffling for as long as it runs. `rescueMaxReshuffles` (default 6) is how many rounds keep WIDENING the reach;
+  // after that the reach cycles back to normal and out again, so the cities and states keep changing instead of the engine going quiet.
+  // The load only counts as "working" when new replies came in since the last reshuffle (first time: fewer than 3 replies in total).
   if (level === 0 ? replies >= 3 : replies > (Number(rescue.repliesAtReshuffle) || 0)) return null;
-  return { level: level + 1, reach: Math.round(Math.min(2.4, 1 + level * 0.3) * 100) / 100, crossState: true, replies };
+  const span = Math.max(1, cfg(ctx.settings, 'rescueMaxReshuffles'));
+  const step = level % span;
+  return { level: level + 1, reach: Math.round(Math.min(2.4, 1 + step * 0.3) * 100) / 100, crossState: true, replies };
 }
 
 // ------------------------------------------------------------------------------------------------ one step

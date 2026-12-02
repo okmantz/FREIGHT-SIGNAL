@@ -1,10 +1,17 @@
 // Lane classes (local / regional / long) and the posting strategy that goes with each.
-// The class is decided from the straight-line distance between the origin and destination ZIP centres (x ROAD_FACTOR
+// The class is decided from the straight-line distance between the origin and destination ZIP centres (x a road factor
 // to approximate road miles). Everything a strategy controls is editable in System -> Posting strategy by lane length.
 
 import { normalizeZip } from './util.js';
 
 export const ROAD_FACTOR = 1.15;
+/**
+ * v24: how much longer the road is than the straight line. A long haul rides the interstate and runs close to the straight line (about 1.15 x);
+ * a short one winds through town (a 30 mile hop is nearer 1.3 x), which the flat 1.15 under-counted. Smooth between the two, never below 1.15.
+ */
+export const roadFactorFor = (straightMiles) => (Number(straightMiles) > 0 ? ROAD_FACTOR + 0.18 * Math.exp(-Number(straightMiles) / 150) : ROAD_FACTOR);
+/** Road miles estimated from a straight-line distance (see roadFactorFor). */
+export const roadMilesFromStraight = (straightMiles) => (Number(straightMiles) > 0 ? Number(straightMiles) * roadFactorFor(straightMiles) : 0);
 export const LANE_CLASSES = ['local', 'regional', 'long'];
 export const LANE_LABEL = { local: 'Local', regional: 'Regional', long: 'Long-distance' };
 
@@ -47,8 +54,11 @@ export function laneMiles(p, zipMap) {
   const dz = normalizeZip(p.destZip) || zipMap.bestZipForCityState(p.destCity, p.destState);
   if (!oz || !dz) return null;
   const d = zipMap.distanceBetweenZips(oz, dz);
-  return d === null ? null : d * ROAD_FACTOR;
+  return d === null ? null : roadMilesFromStraight(d);
 }
+
+/** The lane as one comparable text, used to tell whether a saved route still belongs to this lane. */
+export const laneTextKey = (p) => ['originCity', 'originState', 'destCity', 'destState'].map(k => String((p && p[k]) ?? '').trim().toLowerCase()).join('|');
 
 /** The "Miles:" figure printed in TQL load details (the real road miles), or 0 when there is none. */
 export function statedMiles(details) {
@@ -58,10 +68,15 @@ export function statedMiles(details) {
 }
 
 /**
- * Trip miles for display and for pricing: the "Miles:" figure in the pasted load details when there is one, otherwise the ZIP Map estimate.
- * A stated figure that is far off the ZIP Map estimate (the cities were edited after pasting) is ignored. null when neither is available.
+ * Trip miles for display and for pricing, best source first:
+ *   1. the real road miles from the lane map (saved on the load when a road route was found, and only while the lane is unchanged),
+ *   2. the "Miles:" figure in the pasted load details,
+ *   3. the ZIP Map estimate.
+ * A stated figure that is far off the ZIP Map estimate (the cities were edited after pasting) is ignored. null when none is available.
  */
 export function tripMiles(load, zipMap) {
+  const saved = Number(load && load.routeMiles);
+  if (saved > 0 && saved < 6000 && load.routeKey && load.routeKey === laneTextKey(load)) return Math.round(saved);
   const est = laneMiles(load || {}, zipMap);
   const said = statedMiles(load && load.details);
   if (said && !(est > 0 && (said / est > 1.8 || said / est < 0.55))) return said;
