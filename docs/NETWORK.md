@@ -26,3 +26,8 @@ TruckSmarter: Row-Per-Load CSV exactly as documented; e-mail it to TruckSmarter'
 
 ## Limits
 Folder teams rely on the folder's own permissions. Firebase rules were checked only against the app's model of them (tests/e2e/fake-firebase.mjs), not Google's emulator: after publishing, create a team and join from a second account once to confirm.
+
+## v24: Lane map hosts (only while the map window is open)
+Tiles: tile.openstreetmap.org, a-d.basemaps.cartocdn.com, server.arcgisonline.com, a-c.tile.opentopomap.org. Routes: valhalla1.openstreetmap.de, router.project-osrm.org.
+Sent: the two ZIP-centre coordinates of the lane (routes) and the tile positions you look at (tiles). Not sent: load, customer, carrier or rate data.
+These are free community servers with fair-use limits; for a commercial product use a paid tile/routing provider (edit js/core/maplayers.js and js/core/routing.js, then the CSP lists follow).
