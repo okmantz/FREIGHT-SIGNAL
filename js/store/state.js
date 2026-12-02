@@ -10,7 +10,7 @@ import { planExcelOutreach, planOutlookScan } from '../core/outreach.js';
 import { planRankedOutreach, planRankedScan, buildTruckCheck, rankCarriers } from '../core/ranking.js';
 import { buildCoverEntry, weeklyGoalHit } from '../core/coverlog.js';
 import { expiredGroups } from '../core/expiry.js';
-import { classifyLane } from '../core/lanes.js';
+import { classifyLane, laneTextKey } from '../core/lanes.js';
 import { processIncomingEmail } from '../core/inbound.js';
 import { todayKey, uid, safeNumeric, normalizeText, applyOrder } from '../core/util.js';
 import { parseTqlLoad } from '../core/parser.js';
@@ -185,7 +185,7 @@ async function runRescueStage(r, head, stage, ctx, reason) {
     const res = await reshuffleForRescue(head, plan.reshuffle);
     r.lastReshuffleAt = now;
     if (res.ok) { r.reshuffles = plan.reshuffle.level; r.repliesAtReshuffle = plan.reshuffle.replies; r.repost = { at: now, why: res.built ? 'matrix built' : 'postings reshuffled' }; text += ' ' + res.text + ' Download the DAT CSV and upload it so the new postings go live.'; acted = true; }
-    else { r.reshuffles = (r.reshuffles || 0) + 1; text += ' (Postings not reshuffled: ' + res.error + ')'; }
+    else { r.reshuffleFails = (r.reshuffleFails || 0) + 1; r.lastReshuffleAt = now - 15 * 60000; text += ' (Postings not reshuffled: ' + res.error + '. The next try is in about 10 minutes.)'; }
   }
   // 2. rate step. Postings that carry their own DAT rate move by the same dollars, so every posting keeps its place relative to the others.
   if (plan.raise && plan.raise.raise) {
@@ -567,6 +567,15 @@ export const actions = {
     head.ops = [...(Array.isArray(head.ops) ? head.ops : []), { type, at: new Date().toISOString(), detail }].slice(-40);
     await savePostings(); emit();
   },
+  /** v24: the lane map found a real road route. Save its miles on the load (its Original posting) so rate suggestions use the true distance. The saved miles
+   *  only count while the lane is unchanged (routeKey), so editing the cities never leaves a stale number behind. */
+  async saveRouteMiles(id, { miles, minutes = 0, via = '' } = {}) {
+    const p = state.postings.find(x => x.id === id); if (!p || !(Number(miles) > 0)) return 0;
+    const members = p.groupId ? groupMembers(state.postings, p.groupId) : [p];
+    const head = members.find(m => m.variant === 'Original') || members[0];
+    head.routeMiles = Math.round(Number(miles) * 10) / 10; head.routeMinutes = Math.round(Number(minutes) || 0); head.routeVia = String(via || ''); head.routeAt = new Date().toISOString(); head.routeKey = laneTextKey(head);
+    await savePostings(); emit(); return 1;
+  },
   /** Raise (or lower, negative) the box's rate (the Target rate, and any DAT override) by `step` dollars and log it. */
   async repriceGroup(id, step) {
     const p = state.postings.find(x => x.id === id); if (!p) return 0;
@@ -599,7 +608,7 @@ export const actions = {
     const ownRates = new Map(members.filter(m => m.variant !== 'Original' && Number(cleanRate(m.datRate)) > 0).map(m => [m.variant, m.datRate]));
     const ids = new Set(members.filter(m => m.variant !== 'Original').map(m => m.id));
     const copy = JSON.parse(JSON.stringify(head));
-    const run = (exclude) => planMatrix({ source: copy, zipMap: state.zip, inquiries: state.inquiries, coverLog: state.coverLog, settings: state.settings, exclude, reach: Number(opts.reach) > 1 ? Number(opts.reach) : 1, crossState: !!opts.crossState });
+    const run = (exclude) => planMatrix({ source: copy, zipMap: state.zip, inquiries: state.inquiries, coverLog: state.coverLog, settings: state.settings, exclude, reach: Number(opts.reach) > 1 ? Number(opts.reach) : 1, crossState: !!opts.crossState, usedStates: [...new Set([...tried, ...current].map(k => String(k).split('|')[1]).filter(Boolean))].map(x => x.toUpperCase()) });
     let plan = run([...new Set([...current, ...tried])]);
     let recycled = false;
     if (!plan.ok) { plan = run(current); recycled = true; }
