@@ -7,6 +7,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { MAP_IMG_HOSTS, MAP_CONNECT_HOSTS } from '../js/core/maplayers.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rd = (p) => fs.readFileSync(path.join(root, p));
@@ -19,16 +20,19 @@ const js = out.outputFiles[0].text.replace(/assets\/(?:owen\/owen-\d|chess\/[a-z
 // The photo backgrounds are separate .webp files, which this strict-CSP single file cannot load (img-src data: blob:).
 // Drop those rules so the file has no CSP violations; scenes fall back to the theme colours (the hosted app has the photos).
 const css = rd('css/app.css').toString('utf8').replace(/^[^\n{}]*\{[^{}]*url\("\.\.\/assets\/backgrounds\/[^)]*\)[^{}]*\}\s*$/gm, '');
+// v24: the lane map's own stylesheet joins the app's, so the single file stays one <style> with one CSP hash.
+const mapCss = rd('css/map.css').toString('utf8');
 const zipGz = zlib.gzipSync(rd('data/uszips.csv'), { level: 9 }).toString('base64');
 const sample = rd('data/sample/sample-backup.json').toString('utf8');
 const macroText = rd('outlook/Outlook_v6_ThisOutlookSession.txt').toString('utf8');
-const embed = `globalThis.__FS_EMBEDDED_ZIP=${JSON.stringify(zipGz)};globalThis.__FS_SAMPLE=${JSON.stringify(sample)};globalThis.__FS_MACRO=${JSON.stringify(macroText)};`;
+const embed = `globalThis.__FS_EMBEDDED_ZIP=${JSON.stringify(zipGz)};globalThis.__FS_SAMPLE=${JSON.stringify(sample)};globalThis.__FS_MACRO=${JSON.stringify(macroText)};globalThis.__FS_STATES=${JSON.stringify(rd('data/us-states.json').toString('utf8'))};`;
 
 let html = rd('index.html').toString('utf8');
 html = html
   .replace(/<link rel="manifest"[^>]*>\n?/, '')
   .replace('<link rel="icon" href="favicon.ico">', () => `<link rel="icon" href="${datauri('favicon.ico', 'image/x-icon')}">`)
-  .replace('<link rel="stylesheet" href="css/app.css">', () => `<style>${css}</style>`)
+  .replace('<link rel="stylesheet" href="css/app.css">', () => `<style>${css}\n${mapCss}</style>`)
+  .replace(/<link rel="stylesheet" href="css\/map\.css">\n?/, '')
   .replace('src="assets/logo-256.png"', () => `src="${datauri('assets/logo-256.png', 'image/png')}"`)
   // js/boot.js appears twice (head: before paint, body end: once #bg-art exists). Both become inline classic scripts.
   .replaceAll('<script src="js/boot.js"></script>', () => `<script>${rd('js/boot.js').toString('utf8').replace(/<\/script/gi, '<\\/script')}</script>`)
@@ -40,7 +44,7 @@ html = html.replace(/assets\/logo-mark\.png/g, () => markUri);
 const body = html.replace(/assets\/logo-mark\.png/g, () => markUri);
 const scripts = [...body.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 const style = body.match(/<style>([\s\S]*?)<\/style>/)[1];
-const csp = `default-src 'none'; script-src ${scripts.map(sha).join(' ')}; style-src ${sha(style)}; img-src data: blob:; connect-src https://api.weather.gov https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseio.com https://*.firebasedatabase.app; object-src 'none'; base-uri 'none'; form-action 'none'`;
+const csp = `default-src 'none'; script-src ${scripts.map(sha).join(' ')}; style-src ${sha(style)}; img-src data: blob: ${MAP_IMG_HOSTS.join(' ')}; connect-src https://api.weather.gov ${MAP_CONNECT_HOSTS.join(' ')} https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseio.com https://*.firebasedatabase.app; object-src 'none'; base-uri 'none'; form-action 'none'`;
 html = body.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, () => `<meta http-equiv="Content-Security-Policy" content="${csp}">`);
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(root, 'dist/freight-signal.html'), html);
