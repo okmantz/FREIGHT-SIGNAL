@@ -98,11 +98,13 @@ test('call outcomes: "no truck" holds for a day and a half, "no answer" for thre
   assert.equal(callCooling(null, NOW), ''); assert.equal(callCooling({ result: 'notruck', at: NOW - 40 * HOUR }, NOW), '');
   assert.equal(callKeyOf({ email: 'A@B.example' }), callKeyOf({ email: 'a@b.example' }));
 });
-test('reshuffleDecision: only on the pushing stages, never beyond the cap, and not while replies are arriving', () => {
+test('reshuffleDecision: only on the pushing stages, has no lifetime cap (reach cycles), and not while replies are arriving', () => {
   const r = newRescue(load(), { now: NOW }); const l = load();
   assert.equal(reshuffleDecision('match', r, l, { now: NOW }), null);
   const d = reshuffleDecision('expand', r, l, { now: NOW, inquiries: [], settings: {} }); assert.ok(d);
-  r.reshuffles = 6; assert.equal(reshuffleDecision('cycle', r, l, { now: NOW, settings: {} }), null);
+  r.reshuffles = 6; const again = reshuffleDecision('cycle', r, l, { now: NOW, settings: {} });
+  assert.ok(again && again.level === 7 && again.reach === 1, 'after the widening rounds it starts over instead of going quiet');
+  r.reshuffles = 20; assert.ok(reshuffleDecision('cycle', r, l, { now: NOW, settings: {} }), 'still reshuffles at round 21');
   const r2 = newRescue(load(), { now: NOW }); r2.lastReshuffleAt = NOW - 5 * MIN; assert.equal(reshuffleDecision('cycle', r2, l, { now: NOW, settings: {} }), null);
 });
 
