@@ -29,6 +29,7 @@ import * as net from '../../store/net.js';
 import { askTeamDialog } from './rescue.js';
 import { _view as truckView } from './trucks.js';
 import { openBoardPosting } from '../boardposting.js';
+import { openLaneMap } from '../maplane.js';
 import { rescueFacts, needsHelp } from '../../core/rescue.js';
 import { laneOf, liftAdvice, liftText } from '../../core/laneintel.js';
 import { laneMiles, tripMiles } from '../../core/lanes.js';
@@ -476,6 +477,7 @@ function coverTools(b, head) {
     { label: 'Team trucks near the pickup', act: 'team-trucks', run: () => { Object.assign(truckView.q, { origin: head.originZip || [head.originCity, head.originState].filter(Boolean).join(', '), radius: 100, equip: '', dest: '', date: '', status: 'open' }); location.hash = '#/trucks'; } },
     { label: 'Post to TruckSmarter / Trucker Path', act: 'other-boards', run: () => openBoardPosting(b.members, { all: state.postings }) },
     { heading: 'Plan the move' },
+    { label: 'Open map: lane, pickup, drop and route', act: 'tools-map', run: () => openLaneMap(head, b.members) },
     { label: 'Route and miles (Google Maps)', act: 'tools-route', run: () => openLink(mapsRouteUrl(head), 'This load needs an origin and a destination first.') },
     { label: 'Weather at the pickup', act: 'tools-weather', run: () => weather(head) }],
   { text: 'Find trucks', icon: 'truck', cls: 'covertools', act: 'cover-tools', title: 'Call list, truck check e-mails, DAT, Google Maps and FMCSA for this load' });
