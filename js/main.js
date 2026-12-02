@@ -318,10 +318,24 @@ async function boot() {
   // Housekeeping: retire loads past pickup, refresh the time-based flags and the pace tracker.
   const tick = async () => { try { const n = await actions.expireDue(); if (n) toast(`${n} load${n === 1 ? '' : 's'} past pickup moved to the Cover Log (Expired). You can restore them there.`, 'info', 8000); } catch (e) { console.error(e); } };
   tick();
-  const rescueTick = () => actions.runMatching().then(() => actions.tickAutoRescue()).then((n) => { if (n && current && ['board', 'coverdesk', 'drafts'].includes(current.id)) render(); }).catch((e) => console.error(e));
+  // v24: a reshuffle must reach the person wherever they are in the app, not only on the board. Count the rounds before and after each tick and say so.
+  const roundsNow = () => state.autoRescues.reduce((n, r) => n + (r.reshuffles || 0), 0);
+  let ticking = false;
+  const rescueTick = (reason = 'tick') => {
+    if (ticking) return Promise.resolve(); ticking = true; const before = roundsNow();
+    return actions.runMatching().then(() => actions.tickAutoRescue({ reason })).then((n) => {
+      const d = roundsNow() - before;
+      if (d > 0) toast('Auto Rescue reshuffled the cities and states on ' + d + ' load' + (d === 1 ? '' : 's') + '. Download the DAT CSV and upload it so the new postings go live.', 'info', 12000);
+      if (n && current && ['board', 'coverdesk', 'drafts'].includes(current.id)) render();
+    }).catch((e) => console.error(e)).finally(() => { ticking = false; });
+  };
   mountOwen();
   setTimeout(rescueTick, 4000);
   let beat = 0;
+  // browsers slow timers in background tabs and stop them while a laptop sleeps: catch up the moment the person is back
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) rescueTick('tab visible'); });
+  window.addEventListener('focus', () => rescueTick('focus'));
+  window.addEventListener('online', () => rescueTick('online'));
   setInterval(() => { renderPace(); rescueTick(); if (++beat % 5 === 0 && !document.hidden) { tick().then(() => render()); } }, 60000);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
