@@ -3,6 +3,7 @@ import { chromium } from 'playwright';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { mockMapNetwork } from './mapmock.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const file = path.join(root, 'dist/freight-signal.html');
 const res = []; const check = (n, ok, d = '') => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '' : ' -> ' + d)); };
@@ -27,8 +28,14 @@ try {
   await pg.reload(); await pg.waitForSelector('.lanebox tbody tr');
   check('IndexedDB persists on file:// across reload', (await pg.locator('.lanebox tbody tr').count()) === 9);
   check('logo embedded', await pg.evaluate(() => document.querySelector('header img').naturalWidth > 0));
+  // v24: the lane map works from the single file too (Leaflet is bundled, the state borders are embedded, the CSP names the map hosts)
+  await mockMapNetwork(pg.context());
+  await pg.locator('summary:has-text("Find trucks")').first().click().catch(() => {});
+  await pg.locator('[data-act="tools-map"]').first().click();
+  await pg.waitForSelector('[data-test=map-states] li', { timeout: 25000 }).catch(() => {});
+  check('lane map opens from the single file with route, miles and states', (await pg.locator('.fm-map.leaflet-container').count()) === 1 && (await pg.locator('[data-test=map-miles] .fm-src').count()) === 1 && (await pg.locator('[data-test=map-states] li').count()) >= 2);
   check('no console errors / CSP violations', errs.length === 0, errs.join(' | '));
-  check('no network requests', ext.length === 0, ext.join(' | '));
+  check('no network requests except the map hosts', ext.every(u => /^https:\/\/(tile\.openstreetmap\.org|[a-d]\.basemaps\.cartocdn\.com|server\.arcgisonline\.com|[a-c]\.tile\.opentopomap\.org|valhalla1\.openstreetmap\.de|router\.project-osrm\.org)\//.test(u)), ext.join(' | '));
 } catch (e) { check('aborted', false, e.message.split('\n')[0]); }
 await b.close();
 process.exit(res.every(Boolean) ? 0 : 1);
