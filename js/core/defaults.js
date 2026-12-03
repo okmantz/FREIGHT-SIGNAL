@@ -68,6 +68,9 @@ export const DEFAULT_SETTINGS = {
   strategies: null,                // null = DEFAULT_STRATEGIES (lanes.js)
   // 3 x 3 matrix: 'auto' builds straight away unless the plan looks odd; 'ask' always shows the preview first.
   matrixMode: 'auto',
+  // v25: how many postings one load becomes. 'grid9' = the full 3 x 3 (every origin with every destination, A-A ... C-C); 'diag3' = three postings only: A-A, B-B and C-C
+  // (aiken sc > fletcher ok, augusta ga > wichita falls tx, lexington sc > lexington ok).
+  matrixLayout: 'grid9',
   matrixPins: {},                  // "san leandro|CA" -> [{city,state},{city,state}] : your own preferred alternates for a market
   // Ranked outreach
   carrierRadiusMiles: 75,

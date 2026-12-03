@@ -3,7 +3,7 @@ import { h, toast, modal, field } from '../dom.js';
 import { state, actions } from '../../store/state.js';
 import { parseTqlLoad, splitLoads } from '../../core/parser.js';
 import { parseQuickLoads, looksLikeLabelledLoad, buildStandardLoadDetails } from '../../core/quickload.js';
-import { buildPreviewMessage, rankCandidates, pinKey } from '../../core/matrix.js';
+import { buildPreviewMessage, rankCandidates, pinKey, layoutOf, layoutCount } from '../../core/matrix.js';
 import { classifyLane } from '../../core/lanes.js';
 import { attributionFromLog } from '../../core/coverlog.js';
 import { pageSelectEq } from './util.js';
@@ -118,7 +118,7 @@ export function pastePanel({ compact = false } = {}) {
     ta, h('div', { class: 'pastedash', 'aria-hidden': 'true' }), summary, previewHost,
     h('div', { class: 'toolbar' }, addBtn, brokerSel,
       h('button', { class: 'btn ghost', type: 'button', onclick: async () => { const p = await actions.addParsedLoad({ originCity: '', originState: '', destCity: '', destState: '', pickupEarliest: '', pickupLatest: '', weight: '', equip: 'V', details: '' }, { broker: paste.broker }); toast('Blank row added.', 'ok'); return p; } }, 'Add blank row'),
-      h('span', { class: 'muted small', title: 'Change this in System > Matrix' }, state.settings.matrixMode === 'ask' ? 'You will be asked before the 9 postings are built.' : 'Each load becomes 9 nearby postings automatically.')));
+      h('span', { class: 'muted small', title: 'Change this in System > Matrix' }, state.settings.matrixMode === 'ask' ? `You will be asked before the ${layoutCount(state.settings)} postings are built.` : `Each load becomes ${layoutCount(state.settings)} nearby postings automatically.`)));
 }
 
 // ------------------------------------------------------------------ matrix
@@ -133,7 +133,7 @@ export async function autoBuild(ids) {
     if (ask) { asked++; const done = await matrixPreview(id, plan); if (done) made++; }
     else { await actions.createMatrix(id, plan); made++; }
   }
-  if (made) toast(`3 × 3 matrix built for ${made} load${made === 1 ? '' : 's'}${asked ? ` (${asked} confirmed by you)` : ''}.`, 'ok');
+  if (made) toast(`${layoutCount(state.settings)}-posting matrix built for ${made} load${made === 1 ? '' : 's'}${asked ? ` (${asked} confirmed by you)` : ''}.`, 'ok');
 }
 
 /** One-load flow used by the "Build 3×3" button. */
@@ -169,7 +169,7 @@ export function matrixPreview(id, plan) {
     const caches = plan.caches, attr = attributionFromLog(state.coverLog);
     const remember = h('input', { type: 'checkbox', 'data-live': '' });
     const why = plan.quality.reasons.length ? h('div', { class: 'banner' }, h('b', null, 'Why you are being asked: '), plan.quality.reasons.join(' ')) : h('p', { class: 'muted' }, 'You chose "ask before building" in System > Matrix.');
-    const msg = h('pre', { class: 'plain small' }, buildPreviewMessage(plan.origins, plan.dests));
+    const msg = h('pre', { class: 'plain small' }, buildPreviewMessage(plan.origins, plan.dests, layoutOf(state.settings)));
     let done = false;
     const body = h('div', null, h('p', null, h('b', null, `${source.originCity}, ${source.originState} → ${source.destCity}, ${source.destState}`), ` · ${plan.lane.label} lane (${Math.round(plan.lane.miles)} mi)`), why,
       pickerFor('origin', plan, caches, attr, source), pickerFor('dest', plan, caches, attr, source),
@@ -177,7 +177,7 @@ export function matrixPreview(id, plan) {
     modal({
       title: 'Check the 3 × 3 matrix', body, wide: true,
       actions: [{ label: 'Skip (keep as one posting)', onClick: () => { done = true; resolve(false); } },
-        { label: 'Create 9 postings', kind: 'primary', onClick: async () => {
+        { label: 'Create ' + layoutCount(state.settings) + ' postings', kind: 'primary', onClick: async () => {
           if (remember.checked) {
             const pins = { ...(state.settings.matrixPins || {}) };
             pins[pinKey(plan.origins[0].city, plan.origins[0].state)] = plan.origins.slice(1).map(o => ({ city: o.city, state: o.state }));

@@ -27,7 +27,7 @@ export function fakeRoad(from, to, { wiggle = 0.06, steps = 240 } = {}) {
 export async function mockMapNetwork(ctx, modes = {}) {
   const mode = { valhalla: 'ok', osrm: 'ok', ...modes }; const seen = { tiles: {}, routes: [] };
   const png = tilePng();
-  await ctx.route(/https:\/\/(tile\.openstreetmap\.org|[a-d]\.basemaps\.cartocdn\.com|server\.arcgisonline\.com|[a-c]\.tile\.opentopomap\.org)\/.*/, (r) => {
+  await ctx.route(/https:\/\/(tile\.openstreetmap\.org|server\.arcgisonline\.com|[a-c]\.tile\.opentopomap\.org)\/.*/, (r) => {
     const u = new URL(r.request().url()); seen.tiles[u.host] = (seen.tiles[u.host] || 0) + 1;
     if (mode.tiles === 'fail') return r.fulfill({ status: 403, body: 'blocked' });
     if (mode.tiles && typeof mode.tiles === 'object' && mode.tiles[u.host] === 'fail') return r.fulfill({ status: 403, body: 'blocked' });

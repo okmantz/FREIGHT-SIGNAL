@@ -2,7 +2,7 @@
 import { h, toast, modal, field } from '../dom.js';
 import { state, actions } from '../../store/state.js';
 import { gridLabel } from '../../core/model.js';
-import { laneMemory, laneMemoryText, rateVsMemory } from '../../core/coverlog.js';
+import { laneMemory, laneMemoryText, rateVsMemory, detectCoverPosting } from '../../core/coverlog.js';
 import { safeNumeric } from '../../core/util.js';
 import { judgeQuote } from '../../core/quotes.js';
 import { money } from './util.js';
@@ -16,6 +16,9 @@ export function coverModal(box, preset = {}) {
   // which posting
   const label = (m) => `${gridLabel(m.variant) || 'Single'} · ${m.originCity}, ${m.originState} → ${m.destCity}, ${m.destState}${(m.targetRate || m.datRate) ? ' · ' + money(m.targetRate || m.datRate) : ''}`;
   const postingSel = h('select', { 'aria-label': 'Which posting covered it', 'data-live': '' }, members.map(m => h('option', { value: m.id, selected: m.id === (preset.postingId || head.id) }, label(m))));
+  const postingHint = h('small', { class: 'hint', 'data-test': 'cover-posting-hint' }, '');
+  let postingTouched = false;                                      // once you pick a posting yourself, the carrier no longer moves it
+  postingSel.addEventListener('change', () => { postingTouched = true; postingHint.textContent = ''; });
 
   // carrier
   const quotes = state.inquiries.filter(q => ids.has(q.postingId) && q.senderEmail);
@@ -28,12 +31,13 @@ export function coverModal(box, preset = {}) {
   rate.setAttribute('inputmode', 'decimal');
   const note = inp('Note (optional)');
   const hint = h('small', { class: 'hint' }, '');
-  const fill = (c) => { name.value = c.carrierName || name.value; email.value = c.email || ''; mc.value = c.mc || ''; phone.value = c.phone || ''; };
+  const fill = (c) => { name.value = c.carrierName || name.value; email.value = c.email || ''; mc.value = c.mc || ''; phone.value = c.phone || ''; autoPick(); };
   const addNew = h('input', { type: 'checkbox', checked: true, 'data-live': '' });
+  const makePrimary = h('input', { type: 'checkbox', checked: false, 'data-live': '', 'data-test': 'cover-primary' });   // v25: off by default
   const pickers = h('div', { class: 'quickpick' });
   const chips = [...byEmail.values()].slice(0, 8).map(q => {
     const c = state.carriers.find(x => String(x.email || '').toLowerCase() === q.email);
-    return h('button', { class: 'btn small', type: 'button', title: 'Fill in the carrier from this inquiry', onclick: () => { if (c) fill(c); else { email.value = q.email; } if (q.rate && !rate.value) { rate.value = String(q.rate); upd(); } } }, (c ? c.carrierName || q.email : q.email) + (q.rate ? ' · ' + money(q.rate) : ''));
+    return h('button', { class: 'btn small', type: 'button', title: 'Fill in the carrier from this inquiry', onclick: () => { if (c) fill(c); else { email.value = q.email; } if (q.rate && !rate.value) { rate.value = String(q.rate); upd(); } autoPick(); } }, (c ? c.carrierName || q.email : q.email) + (q.rate ? ' · ' + money(q.rate) : ''));
   });
   if (chips.length) pickers.append(h('span', { class: 'muted small' }, 'Replied to this load: '), chips);
   const dl = h('datalist', { id: 'cover-carriers' }, state.carriers.slice(0, 600).map(c => h('option', { value: c.carrierName || c.email }, c.email)));
@@ -47,14 +51,32 @@ export function coverModal(box, preset = {}) {
   };
   rate.addEventListener('input', upd); upd();
 
+  // v25: the posting is chosen for you. If this carrier wrote about one of this load's postings, that is the one that gets the cover (the first posting stays the default when nothing is known)
+  const emailsFor = () => {
+    const out = [email.value]; const nm = name.value.trim().toLowerCase(); const md = mc.value.replace(/\D/g, '');
+    for (const c of state.carriers) { if ((nm && String(c.carrierName || '').trim().toLowerCase() === nm) || (md && String(c.mc || '').replace(/\D/g, '') === md)) out.push(c.email); }
+    return out;
+  };
+  const autoPick = () => {
+    if (postingTouched || members.length < 2) return;
+    const hit = detectCoverPosting({ members, inquiries: state.inquiries, emails: emailsFor(), rate: rate.value });
+    postingSel.value = hit ? hit.postingId : (preset.postingId || head.id);
+    const m = hit && members.find(x => x.id === hit.postingId);
+    postingHint.textContent = m ? 'Picked for you: this carrier ' + hit.why + ' (' + (gridLabel(m.variant) || 'Single') + '). Change it if that is wrong.' : '';
+  };
+  for (const el of [name, email, mc]) { el.addEventListener('input', autoPick); el.addEventListener('change', autoPick); }
+  rate.addEventListener('input', autoPick);
+  setTimeout(autoPick, 0);
+
   const body = h('div', null,
     h('p', { class: 'muted' }, `${box.title} · ${members.length} posting${members.length === 1 ? '' : 's'}. This is recorded in the Cover Log first - then the load leaves the board. Press Enter to log it.`),
     mem ? h('div', { class: 'banner' }, laneMemoryText(mem)) : null,
-    field('Which posting covered it?', postingSel, members.length > 1 ? 'Pick the exact origin/destination pairing the carrier booked (A-A is the original).' : null),
+    field('Which posting covered it?', h('div', null, postingSel, postingHint), members.length > 1 ? 'Pick the exact origin/destination pairing the carrier booked (A-A is the original).' : null),
     pickers, dl,
     h('div', { class: 'grid2' }, field('Carrier', name), field('E-mail', email), field('MC / DOT', mc), field('Phone', phone)),
     field('Rate', rate, null), hint, field('Note', note),
-    h('label', { class: 'inl' }, addNew, ' Add this carrier to the Carrier Database if they are new'));
+    h('label', { class: 'inl' }, addNew, ' Add this carrier to the Carrier Database if they are new'),
+    h('label', { class: 'inl', title: 'Primary carriers are suggested first, with an e-mail draft and a call script, whenever you post a load on this lane.' }, makePrimary, ` Mark as a primary carrier for ${head.originCity}, ${head.originState} to ${head.destCity}, ${head.destState}`));
 
   modal({
     title: 'Mark covered', body, wide: true,
@@ -67,10 +89,10 @@ export function coverModal(box, preset = {}) {
       { label: 'Log cover and remove', kind: 'primary', onClick: async () => {
         if (!email.value.trim() && !name.value.trim() && !(await askNoCarrier())) return false;
         const e = await actions.coverGroup(head.id, {
-          coveredId: postingSel.value, rate: safeNumeric(rate.value) || '', note: note.value.trim(), addCarrier: addNew.checked,
+          coveredId: postingSel.value, rate: safeNumeric(rate.value) || '', note: note.value.trim(), addCarrier: addNew.checked, markPrimary: makePrimary.checked,
           carrier: { name: name.value.trim(), email: email.value.trim(), mc: mc.value.trim(), phone: phone.value.trim() },
         });
-        if (e) toast(`Covered and logged${e.rate ? ' at ' + money(e.rate) : ''}.`, 'ok');
+        if (e) toast(`Covered and logged${e.rate ? ' at ' + money(e.rate) : ''}${makePrimary.checked && (email.value.trim() || name.value.trim()) ? '. ' + (name.value.trim() || email.value.trim()) + ' is now a primary for this lane' : ''}.`, 'ok');
       } },
     ],
   });

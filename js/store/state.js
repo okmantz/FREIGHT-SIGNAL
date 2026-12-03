@@ -5,7 +5,7 @@ import * as db from './db.js';
 import { DEFAULT_SETTINGS, CARRIER_KEYS, INQUIRY_KEYS, CUSTOMER_KEYS } from '../core/defaults.js';
 import { ZipMap } from '../core/zipmap.js';
 import { targetForPriority, blankPosting, reindex, initializeLoadControls, reconcileManualLane, coverPosting, setGroupPriority, setGroupStatus, groupMembers, countAlternates } from '../core/model.js';
-import { planMatrix, applyMatrix, hasAlternates } from '../core/matrix.js';
+import { planMatrix, applyMatrix, hasAlternates, learnPinsFromEdit } from '../core/matrix.js';
 import { planExcelOutreach, planOutlookScan } from '../core/outreach.js';
 import { planRankedOutreach, planRankedScan, buildTruckCheck, rankCarriers } from '../core/ranking.js';
 import { buildCoverEntry, weeklyGoalHit } from '../core/coverlog.js';
@@ -290,6 +290,16 @@ export const actions = {
       // belong to the city/state is replaced too, exactly like the Excel macro's ReconcileManualLane.
       const r = reconcileManualLane(p, state.zip);
       if (r.warning) { state.lastWarning = r.warning; try { toast(r.warning, 'warn', 7000); } catch { /* no DOM (unit tests) */ } }
+      // v25: a hand-edited alternate (city OR state, e.g. Lawton OK -> Denton TX) is remembered for the next load from / to the same market (System > 3 x 3 matrix lists and forgets them)
+      try {
+        const learn = p.groupId && p.variant !== 'Original' ? learnPinsFromEdit({ edited: p, touched: Object.keys(patch), members: groupMembers(state.postings, p.groupId), zipMap: state.zip, pins: state.settings.matrixPins || {} }) : null;
+        if (learn) {
+          await actions.savePrefs({ matrixPins: learn.pins });
+          const head = groupMembers(state.postings, p.groupId).find(m => m.variant === 'Original');
+          const text = learn.learned.map(l => (l.side === 'origin' ? 'pickups near ' + (head ? head.originCity + ', ' + head.originState : '') : 'drops near ' + (head ? head.destCity + ', ' + head.destState : '')) + ' use ' + l.picks.map(x => x.city + ', ' + x.state).join(' and ')).join('; ');
+          try { toast('Remembered for next time: ' + text + '.', 'ok', 6000); } catch { /* no DOM (unit tests) */ }
+        }
+      } catch (e) { console.warn('Could not remember the matrix edit:', e); }
     }
     if ('datRate' in patch) p.datRate = cleanRate(p.datRate);
     if ('targetRate' in patch && !('targetSource' in patch)) p.targetSource = String(p.targetRate ?? '').trim() ? 'user' : '';
@@ -466,6 +476,18 @@ export const actions = {
       if (!dbCarrier) { state.carriers.push(c); }
       state.carrierRev++;
       await guard(() => db.put('carriers', c));
+    }
+    // 2b) v25: "make them a primary": the carrier that just covered it is suggested first for this load's lane from now on (updates the carrier's existing entry for the lane instead of adding a second one)
+    if (outcome === 'Covered' && opts.markPrimary && (carrier.email || carrier.name || carrier.id)) {
+      try {
+        const row = dbCarrier || state.carriers.find(c => carrier.email && String(c.email || '').trim().toLowerCase() === String(carrier.email).trim().toLowerCase()) || null;
+        const same = state.assignments.find(a => a.active !== false && ((row && a.carrierId === row.id) || (carrier.email && String(a.email || '').toLowerCase() === String(carrier.email).toLowerCase()))
+          && normalizeText(a.originCity) === normalizeText(head.originCity) && normalizeText(a.originState) === normalizeText(head.originState) && normalizeText(a.destCity) === normalizeText(head.destCity) && normalizeText(a.destState) === normalizeText(head.destState));
+        const base = same ? { ...same } : {};
+        const saved = await actions.saveAssignment({ ...base, carrierId: (row && row.id) || carrier.id || '', carrierName: carrier.name || (row && row.carrierName) || '', mc: carrier.mc || (row && row.mc) || '', email: carrier.email || (row && row.email) || '', phone: carrier.phone || (row && row.phone) || '',
+          originCity: head.originCity, originState: head.originState, destCity: head.destCity, destState: head.destState, priority: 'primary', rate: entry.rate || (same ? same.rate : ''), note: same && same.note ? same.note : 'Marked primary when it covered this lane.' });
+        if (saved && !same) { const i = state.assignments.findIndex(x => x.id === saved.id); if (i >= 0) { state.assignments[i] = recordOutcome(state.assignments[i], { won: true }); await guard(() => db.put('assignments', state.assignments[i])); } }   // an existing entry for this lane was already credited with the win above
+      } catch (e) { console.warn('Could not mark the carrier primary:', e); }
     }
     // 3) the group leaves the board
     const ids = new Set(members.map(m => m.id));

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3OYSgUDYSU66AAPoWQUmqjzOUKE61uY2XIfLIf1R7rE=' 'sha256-3OYSgUDYSU66AAPoWQUmqjzOUKE61uY2XIfLIf1R7rE=' 'sha256-aZ0237mNtMbQ6gohU0hjo3gybyaOjHaQyva0fQWtjtA=' 'sha256-XF0WkvnD7a7IpTeerlUhibeqEXTSB3Tqv8L/m6irYiw='; style-src 'sha256-9+AtlaL+wqj9NLrL+Peb9xjxtwcc0MUvgjwX81nJJlw='; img-src data: blob: https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://server.arcgisonline.com https://*.tile.opentopomap.org; connect-src https://api.weather.gov https://valhalla1.openstreetmap.de https://router.project-osrm.org https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseio.com https://*.firebasedatabase.app; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3OYSgUDYSU66AAPoWQUmqjzOUKE61uY2XIfLIf1R7rE=' 'sha256-3OYSgUDYSU66AAPoWQUmqjzOUKE61uY2XIfLIf1R7rE=' 'sha256-aZ0237mNtMbQ6gohU0hjo3gybyaOjHaQyva0fQWtjtA=' 'sha256-3PeXl5UxMD9g3hD1Yvv1KJGWqxWVbm+/nVb4vND6kBU='; style-src 'sha256-9+AtlaL+wqj9NLrL+Peb9xjxtwcc0MUvgjwX81nJJlw='; img-src data: blob: https://tile.openstreetmap.org https://server.arcgisonline.com https://*.tile.opentopomap.org; connect-src https://api.weather.gov https://valhalla1.openstreetmap.de https://router.project-osrm.org https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseio.com https://*.firebasedatabase.app; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#060a11">
 <title>FREIGHT SIGNAL by O.K. Mantz</title>
@@ -3214,6 +3214,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
         // null = DEFAULT_STRATEGIES (lanes.js)
         // 3 x 3 matrix: 'auto' builds straight away unless the plan looks odd; 'ask' always shows the preview first.
         matrixMode: "auto",
+        // v25: how many postings one load becomes. 'grid9' = the full 3 x 3 (every origin with every destination, A-A ... C-C); 'diag3' = three postings only: A-A, B-B and C-C
+        // (aiken sc > fletcher ok, augusta ga > wichita falls tx, lexington sc > lexington ok).
+        matrixLayout: "grid9",
         matrixPins: {},
         // "san leandro|CA" -> [{city,state},{city,state}] : your own preferred alternates for a market
         // Ranked outreach
@@ -4379,6 +4382,28 @@ svg.leaflet-image-layer.leaflet-interactive path {
   });
 
   // js/core/coverlog.js
+  function detectCoverPosting({ members = [], inquiries = [], emails = [], rate: rate3 = "" } = {}) {
+    const want = new Set((Array.isArray(emails) ? emails : [emails]).map(emailOf).filter(Boolean));
+    if (!want.size) return null;
+    const byId = new Map(members.map((m2, i) => [m2.id, { m: m2, order: i }]));
+    const per = /* @__PURE__ */ new Map();
+    for (const q5 of inquiries) {
+      if (!byId.has(q5.postingId) || !want.has(emailOf(q5.senderEmail))) continue;
+      const e = per.get(q5.postingId) || { id: q5.postingId, n: 0, events: 0, quoted: false, rateHit: false, last: 0 };
+      e.n++;
+      e.events += safeNumeric(q5.eventCount) || 1;
+      const r = safeNumeric(q5.lastCarrierRate);
+      if (r > 0) {
+        e.quoted = true;
+        if (safeNumeric(rate3) > 0 && Math.abs(r - safeNumeric(rate3)) < 0.5) e.rateHit = true;
+      }
+      e.last = Math.max(e.last, toTime(q5.dateCounted));
+      per.set(q5.postingId, e);
+    }
+    if (!per.size) return null;
+    const best = [...per.values()].sort((a, b2) => b2.rateHit - a.rateHit || b2.quoted - a.quoted || b2.events - a.events || b2.last - a.last || byId.get(a.id).order - byId.get(b2.id).order)[0];
+    return { postingId: best.id, sure: best.rateHit, why: best.rateHit ? "quoted this rate on it" : best.quoted ? "quoted a rate on it" : "replied about it" };
+  }
   function buildCoverEntry({ members, outcome: outcome2 = "Covered", coveredId = null, carrier = {}, rate: rate3 = "", inquiries = [], note: note2 = "", now = /* @__PURE__ */ new Date(), laneClass = "" }) {
     const head = members.find((m2) => m2.variant === "Original") || members[0] || {};
     const hit = members.find((m2) => m2.id === coveredId) || null;
@@ -4598,7 +4623,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     const a = attributionFromLog(log3);
     return [...a.carriers.entries()].map(([email, v]) => ({ email, covers: v.covers, avgRate: v.rated ? Math.round(v.rateSum / v.rated) : 0 })).sort((x2, y2) => y2.covers - x2.covers).slice(0, n);
   }
-  var cityKey, laneKey, slim, isCover, fmtMD, money, startOfDay;
+  var cityKey, laneKey, slim, emailOf, toTime, isCover, fmtMD, money, startOfDay;
   var init_coverlog = __esm({
     "js/core/coverlog.js"() {
       init_util();
@@ -4609,6 +4634,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
         const o = JSON.parse(JSON.stringify(p2));
         if (o.variant !== "Original") o.details = "";
         return o;
+      };
+      emailOf = (v) => {
+        const m2 = /[^\s<>"',;()]+@[^\s<>"',;()]+\.[^\s<>"',;()]+/.exec(String(v ?? ""));
+        return m2 ? m2[0].toLowerCase() : "";
+      };
+      toTime = (v) => {
+        const t3 = Date.parse(v);
+        return Number.isFinite(t3) ? t3 : 0;
       };
       isCover = (e) => e.outcome === "Covered" && !e.imported;
       fmtMD = (iso) => {
@@ -4775,6 +4808,12 @@ svg.leaflet-image-layer.leaflet-interactive path {
       const picks = pins.slice(0, 2).map((m2) => toPick(m2, calculateDistanceMiles(center2.lat, center2.lng, m2.lat, m2.lng)));
       return { picks, ring, pinned: true, ranked };
     }
+    if (pins.length === 1 && center2 && ranked.length) {
+      const pinned = toPick(pins[0], calculateDistanceMiles(center2.lat, center2.lng, pins[0].lat, pins[0].lng));
+      const minSepOne = Math.max(4, ideal * 0.8);
+      const other = ranked.find((c2) => c2.key !== pinned.key && calculateDistanceMiles(pinned.lat, pinned.lng, c2.lat, c2.lng) >= minSepOne) || ranked.find((c2) => c2.key !== pinned.key);
+      if (other) return { picks: [pinned, other], ring, pinned: true, ranked };
+    }
     if (ranked.length < 2) return null;
     const minSep = Math.max(4, ideal * 0.8);
     let first2 = ranked[0];
@@ -4801,6 +4840,46 @@ svg.leaflet-image-layer.leaflet-interactive path {
       }
     }
     return { picks: [first2, second], ring, pinned: false, ranked };
+  }
+  function learnPinsFromEdit({ edited, touched = [], members = [], zipMap, pins = {} }) {
+    const head = members.find((m2) => m2.variant === "Original");
+    const k2 = edited && /^nearby (\d+)$/i.exec(String(edited.variant || ""));
+    if (!head || !k2 || !zipMap || !zipMap.size) return null;
+    const n = Number(k2[1]), slotO = Math.floor(n / 3), slotD = n % 3;
+    const numOf2 = (m2) => {
+      const x2 = /^nearby (\d+)$/i.exec(String(m2.variant || ""));
+      return x2 ? Number(x2[1]) : -1;
+    };
+    const ordered = members.filter((m2) => numOf2(m2) > 0).sort((a, b2) => numOf2(a) - numOf2(b2));
+    const sides = [];
+    if (slotO >= 1 && touched.some((f) => /^origin(City|State|Zip)$/.test(f))) sides.push({ side: "origin", key: pinKey(head.originCity, head.originState), cityF: "originCity", stateF: "originState", slotOf: (m2) => Math.floor(numOf2(m2) / 3), mine: slotO });
+    if (slotD >= 1 && touched.some((f) => /^dest(City|State|Zip)$/.test(f))) sides.push({ side: "dest", key: pinKey(head.destCity, head.destState), cityF: "destCity", stateF: "destState", slotOf: (m2) => numOf2(m2) % 3, mine: slotD });
+    if (!sides.length) return null;
+    const out = { ...pins };
+    const learned = [];
+    for (const sd of sides) {
+      const pick2 = (slot) => {
+        const m2 = slot === sd.mine ? edited : ordered.find((x2) => sd.slotOf(x2) === slot);
+        return m2 ? zipMap.market(m2[sd.cityF], m2[sd.stateF]) : null;
+      };
+      const mine2 = pick2(sd.mine);
+      if (!mine2) continue;
+      const slots = [1, 2].map(pick2);
+      const seen2 = /* @__PURE__ */ new Set();
+      const list = [];
+      for (const mk3 of slots) {
+        if (mk3 && !seen2.has(mk3.key)) {
+          seen2.add(mk3.key);
+          list.push({ city: mk3.city, state: mk3.state });
+        }
+      }
+      if (!list.length) continue;
+      const before = JSON.stringify(pins[sd.key] || []), after = JSON.stringify(list);
+      if (before === after) continue;
+      out[sd.key] = list;
+      learned.push({ side: sd.side, key: sd.key, picks: list });
+    }
+    return learned.length ? { pins: out, learned } : null;
   }
   function rankCandidates(zm, caches, centerZip, originalCity, originalState, otherCity, otherState, selectingOrigin, strategy = DEFAULT_STRATEGIES.regional, topN = 15, attr = null) {
     return rankMarkets(zm, { centerCity: originalCity, centerState: originalState, centerZip, otherCity, otherState, selectingOrigin, strategy, caches, attr, topN }).ranked;
@@ -4855,7 +4934,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       quality: { weird: reasons.length > 0, reasons }
     };
   }
-  function buildPreviewMessage(origins, dests) {
+  function buildPreviewMessage(origins, dests, layout = "grid9") {
     let s = "The matrix will use these markets:\r\n\r\n";
     origins.forEach((o, i) => {
       s += `Origin ${String.fromCharCode(65 + i)}: ${o.city}, ${o.state} (${fmt1(o.miles)} mi)\r
@@ -4866,7 +4945,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       s += `Destination ${String.fromCharCode(65 + j2)}: ${d2.city}, ${d2.state} (${fmt1(d2.miles)} mi)\r
 `;
     });
-    s += "\r\nCreate all 9 combinations?";
+    s += layout === "diag3" ? "\r\nCreate the 3 postings (A-A, B-B and C-C)?" : "\r\nCreate all 9 combinations?";
     return s;
   }
   function applyMatrix({ source, plan, inquiries, settings = DEFAULT_SETTINGS, now = /* @__PURE__ */ new Date(), sourceRow = 2, existingGroupIds = [] }) {
@@ -4883,36 +4962,33 @@ svg.leaflet-image-layer.leaflet-interactive path {
     source.destAltMiles = 0;
     initializeLoadControls(source, settings);
     const rows = [source];
-    let n = 0;
-    for (let i = 0; i < 3; i++) {
-      for (let j2 = 0; j2 < 3; j2++) {
-        if (i === 0 && j2 === 0) continue;
-        n++;
-        const o = plan.origins[i], d2 = plan.dests[j2];
-        const copy = JSON.parse(JSON.stringify(source));
-        copy.id = blankPosting().id;
-        copy.originCity = o.city;
-        copy.originState = o.state;
-        copy.originZip = normalizeZip(o.zip);
-        copy.destCity = d2.city;
-        copy.destState = d2.state;
-        copy.destZip = normalizeZip(d2.zip);
-        copy.variant = "Nearby " + n;
-        copy.groupId = groupId;
-        copy.originAltMiles = vbaRound(o.miles, 1);
-        copy.destAltMiles = vbaRound(d2.miles, 1);
-        copy.inquiryCount = laneInquiryCount(caches, o.city, o.state, d2.city, d2.state);
-        initializeLoadControls(copy, settings);
-        copy.outreach = "No";
-        rows.push(copy);
-      }
+    for (const [i, j2] of layoutCells(layoutOf(settings))) {
+      if (i === 0 && j2 === 0) continue;
+      const n = nearbyNumber(i, j2);
+      const o = plan.origins[i], d2 = plan.dests[j2];
+      const copy = JSON.parse(JSON.stringify(source));
+      copy.id = blankPosting().id;
+      copy.originCity = o.city;
+      copy.originState = o.state;
+      copy.originZip = normalizeZip(o.zip);
+      copy.destCity = d2.city;
+      copy.destState = d2.state;
+      copy.destZip = normalizeZip(d2.zip);
+      copy.variant = "Nearby " + n;
+      copy.groupId = groupId;
+      copy.originAltMiles = vbaRound(o.miles, 1);
+      copy.destAltMiles = vbaRound(d2.miles, 1);
+      copy.inquiryCount = laneInquiryCount(caches, o.city, o.state, d2.city, d2.state);
+      initializeLoadControls(copy, settings);
+      copy.outreach = "No";
+      rows.push(copy);
     }
     return rows;
   }
   function hasAlternates(postings, source) {
     return !!(source.groupId && countAlternates(postings, source.groupId) > 0);
   }
-  var clamp, mktKey, pinKey;
+  var MATRIX_LAYOUTS, layoutOf, layoutCount, layoutCells, nearbyNumber, clamp, mktKey, pinKey;
   var init_matrix = __esm({
     "js/core/matrix.js"() {
       init_util();
@@ -4922,6 +4998,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
       init_lanes();
       init_coverlog();
       init_effectiveness();
+      MATRIX_LAYOUTS = { grid9: { label: "Nine postings (the full 3 \xD7 3 grid)", count: 9 }, diag3: { label: "Three postings (A-A, B-B and C-C)", count: 3 } };
+      layoutOf = (settings) => settings && settings.matrixLayout === "diag3" ? "diag3" : "grid9";
+      layoutCount = (settings) => MATRIX_LAYOUTS[layoutOf(settings)].count;
+      layoutCells = (layout) => layout === "diag3" ? [[0, 0], [1, 1], [2, 2]] : [0, 1, 2].flatMap((i) => [0, 1, 2].map((j2) => [i, j2]));
+      nearbyNumber = (i, j2) => i * 3 + j2;
       clamp = (x2, lo2, hi2) => Math.max(lo2, Math.min(hi2, x2));
       mktKey = (city, st3) => normalizeText(city) + "|" + normalizeText(st3);
       pinKey = (city, state2) => mktKey(city, state2);
@@ -5142,7 +5223,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   function carrierKey({ mc, email } = {}) {
     const p2 = parseMcDot(mc);
     if (p2) return (p2.type === "DOT" ? "dot:" : "mc:") + p2.num;
-    const e = emailOf(email);
+    const e = emailOf2(email);
     return e ? "em:" + hash(e) : "";
   }
   function hash(s) {
@@ -5229,7 +5310,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     }
     return total;
   }
-  var MIN, HOUR, DAY2, oneLine, multiLine, stateCode, emailOf, phoneOf, ALPHABET, TEAM_LEN, SECRET_LEN, marketKey, placeText, zipMiles, equipFamily, dayStart, dayEnd, todayIso, addDays, usDate, median, mean, percentile, roundTo2, money2;
+  var MIN, HOUR, DAY2, oneLine, multiLine, stateCode, emailOf2, phoneOf, ALPHABET, TEAM_LEN, SECRET_LEN, marketKey, placeText, zipMiles, equipFamily, dayStart, dayEnd, todayIso, addDays, usDate, median, mean, percentile, roundTo2, money2;
   var init_netcommon = __esm({
     "js/core/netcommon.js"() {
       init_util();
@@ -5241,7 +5322,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       oneLine = (v, max = 120) => String(v ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s{2,}/g, " ").trim().slice(0, max);
       multiLine = (v, max = 1e3) => String(v ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, max);
       stateCode = (v) => oneLine(v, 2).toUpperCase();
-      emailOf = (v) => {
+      emailOf2 = (v) => {
         const t3 = oneLine(v, 120).toLowerCase();
         return /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(t3) ? t3 : "";
       };
@@ -6676,7 +6757,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     return [who, normalizeText(t3.oCity) + normalizeText(t3.oState), t3.date || ""].join("|");
   }
   function makeTruck(input2 = {}, { now = Date.now(), zipMap = null, source = "manual", hours = DEFAULT_TRUCK_HOURS, by = "" } = {}) {
-    const email = emailOf(input2.email), phone = phoneOf(input2.phone);
+    const email = emailOf2(input2.email), phone = phoneOf(input2.phone);
     const mcP = parseMcDot(oneLine(input2.mc, 30));
     let oCity = oneLine(input2.oCity, 60), oState = stateCode(input2.oState), oZip = normalizeZip(input2.oZip);
     if (zipMap && zipMap.size) {
@@ -7036,7 +7117,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       const k2 = carrierKey({ mc: who.mc, email: who.email }) || (who.email ? "e:" + String(who.email).toLowerCase() : "") || "n:" + normalizeText(who.name);
       if (!k2 || k2 === "n:") return;
       if (ctx2.exclude && ctx2.exclude.has(k2)) return;
-      const o = out.get(k2) || { key: k2, name: who.name || "", email: emailOf(who.email), phone: who.phone || "", mc: who.mc || "", score: 0, why: [], source: [] };
+      const o = out.get(k2) || { key: k2, name: who.name || "", email: emailOf2(who.email), phone: who.phone || "", mc: who.mc || "", score: 0, why: [], source: [] };
       o.name = o.name || who.name || "";
       o.phone = o.phone || who.phone || "";
       o.score += add;
@@ -7940,7 +8021,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       m2.set(k2, a);
     };
     const keyFor2 = (email) => {
-      const e = emailOf(email);
+      const e = emailOf2(email);
       return e ? "e:" + e : "";
     };
     for (const o of outreach) add(keyFor2(o.email), Date.parse(o.dateTime), o.postingId);
@@ -7967,7 +8048,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     const { zipMap = null, now = Date.now(), settings = {} } = ctx2;
     const out = /* @__PURE__ */ new Map();
     const put2 = (who, add, why, src, extra = {}) => {
-      const email = emailOf(who.email);
+      const email = emailOf2(who.email);
       const k2 = carrierKey({ mc: who.mc, email }) || (email ? "e:" + email : "") || (who.phone ? "p:" + String(who.phone).replace(/\D/g, "") : "");
       if (!k2) return;
       const ek = email ? "e:" + email : k2;
@@ -8221,7 +8302,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       cycleEveryOf = (rescue, settings) => Number(rescue && rescue.cycleEvery) > 0 ? Number(rescue.cycleEvery) : cfg(settings, "rescueCycleMinutes");
       minutesIn = (rescue, now = Date.now()) => Math.max(0, Math.floor((now - rescue.startedAt) / MIN));
       keyOfEmail = (email) => {
-        const e = emailOf(email);
+        const e = emailOf2(email);
         return e ? "e:" + e : "";
       };
       describeSide = (a) => {
@@ -8229,7 +8310,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         return side(a.originCity, a.originState) + " to " + side(a.destCity, a.destState);
       };
       callKeyOf = (who) => {
-        const e = emailOf(who && who.email);
+        const e = emailOf2(who && who.email);
         if (e) return "e:" + e;
         const d2 = String(who && who.phone || "").replace(/\D/g, "");
         return d2.length >= 7 ? "p:" + d2.slice(-10) : "";
@@ -8258,7 +8339,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     const byEmail = /* @__PURE__ */ new Map();
     const get2 = (who) => {
       let k2 = keyOf2(who);
-      const em = emailOf(who.email);
+      const em = emailOf2(who.email);
       if (em && byEmail.has(em)) k2 = byEmail.get(em);
       if (!k2 || exclude.has(k2)) return null;
       if (em && !byEmail.has(em)) byEmail.set(em, k2);
@@ -8268,7 +8349,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         out.set(k2, o);
       }
       o.name = o.name || who.name || "";
-      o.email = o.email || emailOf(who.email);
+      o.email = o.email || emailOf2(who.email);
       o.phone = o.phone || who.phone || "";
       o.mc = o.mc || who.mc || "";
       return o;
@@ -8319,7 +8400,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       else if (t3.responded) hit(o, "quoted", 3 * r.w, "", 24);
     }
     for (const q5 of ctx2.inquiries || []) {
-      const em = emailOf(q5.senderEmail);
+      const em = emailOf2(q5.senderEmail);
       if (!em) continue;
       const r = rel({ originCity: q5.originCity, originState: q5.originState, destCity: q5.destCity, destState: q5.destState });
       if (!r.kind) continue;
@@ -8386,7 +8467,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       init_netcommon();
       init_lanematch();
       init_truckbook();
-      keyOf2 = (w2) => carrierKey({ mc: w2.mc, email: w2.email }) || (w2.email ? "e:" + emailOf(w2.email) : "") || (w2.name ? "n:" + String(w2.name).toLowerCase().replace(/[^a-z0-9]/g, "") : "");
+      keyOf2 = (w2) => carrierKey({ mc: w2.mc, email: w2.email }) || (w2.email ? "e:" + emailOf2(w2.email) : "") || (w2.name ? "n:" + String(w2.name).toLowerCase().replace(/[^a-z0-9]/g, "") : "");
       spot2 = (zipMap, city, st3) => {
         try {
           const m2 = zipMap && zipMap.size ? zipMap.market(city, st3) : null;
@@ -8857,7 +8938,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     const re2 = /(?:"?([^"<>;,]*?)"?\s*)?<([^<>\s]+@[^<>\s]+)>|([^\s<>;,"]+@[^\s<>;,"]+)/g;
     let m2;
     while (m2 = re2.exec(t3)) {
-      const email = emailOf((m2[2] || m2[3] || "").replace(/^mailto:/i, ""));
+      const email = emailOf2((m2[2] || m2[3] || "").replace(/^mailto:/i, ""));
       if (email) out.push({ name: oneLine(m2[1] || "", 80).replace(/^['"]|['"]$/g, ""), email });
     }
     return out;
@@ -8899,10 +8980,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
     return { ok: true, meta, messages };
   }
   function normalizeMessage(r) {
-    const from = { name: oneLine(r.from && r.from.name, 80), email: emailOf(r.from && r.from.email) };
+    const from = { name: oneLine(r.from && r.from.name, 80), email: emailOf2(r.from && r.from.email) };
     const at2 = Number(r.at);
     if (!Number.isFinite(at2)) return null;
-    const list = (l) => (Array.isArray(l) ? l : []).map((x2) => ({ name: oneLine(x2.name, 80), email: emailOf(x2.email) })).filter((x2) => x2.email);
+    const list = (l) => (Array.isArray(l) ? l : []).map((x2) => ({ name: oneLine(x2.name, 80), email: emailOf2(x2.email) })).filter((x2) => x2.email);
     const body = String(r.body ?? "").replace(/\r\n?/g, "\n").slice(0, 4e4);
     const m2 = {
       id: String(r.id || "") || "m-" + hash(String(at2) + (from.email || "") + String(r.subject || "") + body.slice(0, 200)),
@@ -8992,7 +9073,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     });
   }
   function inferOwn(messages, given = []) {
-    const own = new Set((given || []).map(emailOf).filter(Boolean));
+    const own = new Set((given || []).map(emailOf2).filter(Boolean));
     for (const m2 of messages) if (m2.dir === "out" && m2.from.email) own.add(m2.from.email);
     if (!own.size && messages.length >= 3) {
       const n = /* @__PURE__ */ new Map();
@@ -9712,7 +9793,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     if (!a) return false;
     const p2 = parseMcDot(a.mc), q5 = c2.mc ? { num: c2.mc } : null;
     if (p2 && q5 && p2.num === q5.num) return true;
-    const e = emailOf(a.email);
+    const e = emailOf2(a.email);
     return !!e && (e === c2.email || (c2.emails || []).includes(e));
   }
   function mergeRanLanes(a = [], b2 = []) {
@@ -9929,7 +10010,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           return s && e.includes(s.replace(/^@/, ""));
         });
       };
-      emailsOfRow = (c2) => uniq([c2.email, c2.dispatchEmail, ...Array.isArray(c2.altEmails) ? c2.altEmails : []].map(emailOf).filter(Boolean));
+      emailsOfRow = (c2) => uniq([c2.email, c2.dispatchEmail, ...Array.isArray(c2.altEmails) ? c2.altEmails : []].map(emailOf2).filter(Boolean));
       mcOfRow = (c2) => {
         const p2 = parseMcDot(c2.mc);
         return p2 ? p2.type + ":" + p2.num : "";
@@ -10196,7 +10277,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     const intel = rateIntel(load, ctx2);
     const diff = scoreLoad(load, { ...ctx2, intel });
     const assignMatches = matchAssignments(load, state.assignments, state.carriers, { zipMap: state.zip });
-    const contacted = new Set(state.outreach.filter((o) => o.postingId === load.id).map((o) => emailOf(o.email)).filter(Boolean));
+    const contacted = new Set(state.outreach.filter((o) => o.postingId === load.id).map((o) => emailOf2(o.email)).filter(Boolean));
     const matches = matchCarriers(load, { ...ctx2, assignMatches, limit: 15 });
     const fresh = matches.filter((m2) => !m2.email || !contacted.has(m2.email));
     const learned = learnApproaches(state.approaches, diff.tags);
@@ -10307,8 +10388,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
       };
       sameAssigned = (a, c2) => {
         if (!c2) return false;
-        const e = emailOf(c2.email);
-        return a.carrierId && c2.id && a.carrierId === c2.id || e && emailOf(a.email) === e || a.mc && c2.mc && String(a.mc).replace(/\D/g, "") === String(c2.mc).replace(/\D/g, "");
+        const e = emailOf2(c2.email);
+        return a.carrierId && c2.id && a.carrierId === c2.id || e && emailOf2(a.email) === e || a.mc && c2.mc && String(a.mc).replace(/\D/g, "") === String(c2.mc).replace(/\D/g, "");
       };
       actions = {
         async saveSettings(patch) {
@@ -10356,6 +10437,20 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 toast(r.warning, "warn", 7e3);
               } catch {
               }
+            }
+            try {
+              const learn = p2.groupId && p2.variant !== "Original" ? learnPinsFromEdit({ edited: p2, touched: Object.keys(patch), members: groupMembers(state.postings, p2.groupId), zipMap: state.zip, pins: state.settings.matrixPins || {} }) : null;
+              if (learn) {
+                await actions.savePrefs({ matrixPins: learn.pins });
+                const head = groupMembers(state.postings, p2.groupId).find((m2) => m2.variant === "Original");
+                const text2 = learn.learned.map((l) => (l.side === "origin" ? "pickups near " + (head ? head.originCity + ", " + head.originState : "") : "drops near " + (head ? head.destCity + ", " + head.destState : "")) + " use " + l.picks.map((x2) => x2.city + ", " + x2.state).join(" and ")).join("; ");
+                try {
+                  toast("Remembered for next time: " + text2 + ".", "ok", 6e3);
+                } catch {
+                }
+              }
+            } catch (e) {
+              console.warn("Could not remember the matrix edit:", e);
             }
           }
           if ("datRate" in patch) p2.datRate = cleanRate(p2.datRate);
@@ -10628,6 +10723,37 @@ svg.leaflet-image-layer.leaflet-interactive path {
             }
             state.carrierRev++;
             await guard(() => put("carriers", c2));
+          }
+          if (outcome2 === "Covered" && opts2.markPrimary && (carrier.email || carrier.name || carrier.id)) {
+            try {
+              const row5 = dbCarrier || state.carriers.find((c2) => carrier.email && String(c2.email || "").trim().toLowerCase() === String(carrier.email).trim().toLowerCase()) || null;
+              const same3 = state.assignments.find((a) => a.active !== false && (row5 && a.carrierId === row5.id || carrier.email && String(a.email || "").toLowerCase() === String(carrier.email).toLowerCase()) && normalizeText(a.originCity) === normalizeText(head.originCity) && normalizeText(a.originState) === normalizeText(head.originState) && normalizeText(a.destCity) === normalizeText(head.destCity) && normalizeText(a.destState) === normalizeText(head.destState));
+              const base = same3 ? { ...same3 } : {};
+              const saved = await actions.saveAssignment({
+                ...base,
+                carrierId: row5 && row5.id || carrier.id || "",
+                carrierName: carrier.name || row5 && row5.carrierName || "",
+                mc: carrier.mc || row5 && row5.mc || "",
+                email: carrier.email || row5 && row5.email || "",
+                phone: carrier.phone || row5 && row5.phone || "",
+                originCity: head.originCity,
+                originState: head.originState,
+                destCity: head.destCity,
+                destState: head.destState,
+                priority: "primary",
+                rate: entry.rate || (same3 ? same3.rate : ""),
+                note: same3 && same3.note ? same3.note : "Marked primary when it covered this lane."
+              });
+              if (saved && !same3) {
+                const i = state.assignments.findIndex((x2) => x2.id === saved.id);
+                if (i >= 0) {
+                  state.assignments[i] = recordOutcome(state.assignments[i], { won: true });
+                  await guard(() => put("assignments", state.assignments[i]));
+                }
+              }
+            } catch (e) {
+              console.warn("Could not mark the carrier primary:", e);
+            }
           }
           const ids = new Set(members.map((m2) => m2.id));
           state.postings = state.postings.filter((p2) => !ids.has(p2.id));
@@ -13089,6 +13215,12 @@ svg.leaflet-image-layer.leaflet-interactive path {
     const mem2 = laneMemory(state.coverLog, head, state.zip, Number(state.settings.carrierRadiusMiles) || 75);
     const label2 = (m2) => `${gridLabel(m2.variant) || "Single"} \xB7 ${m2.originCity}, ${m2.originState} \u2192 ${m2.destCity}, ${m2.destState}${m2.targetRate || m2.datRate ? " \xB7 " + money3(m2.targetRate || m2.datRate) : ""}`;
     const postingSel = h("select", { "aria-label": "Which posting covered it", "data-live": "" }, members.map((m2) => h("option", { value: m2.id, selected: m2.id === (preset.postingId || head.id) }, label2(m2))));
+    const postingHint = h("small", { class: "hint", "data-test": "cover-posting-hint" }, "");
+    let postingTouched = false;
+    postingSel.addEventListener("change", () => {
+      postingTouched = true;
+      postingHint.textContent = "";
+    });
     const quotes = state.inquiries.filter((q5) => ids.has(q5.postingId) && q5.senderEmail);
     const byEmail = /* @__PURE__ */ new Map();
     for (const q5 of quotes) {
@@ -13110,8 +13242,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
       email.value = c2.email || "";
       mc.value = c2.mc || "";
       phone.value = c2.phone || "";
+      autoPick();
     };
     const addNew = h("input", { type: "checkbox", checked: true, "data-live": "" });
+    const makePrimary = h("input", { type: "checkbox", checked: false, "data-live": "", "data-test": "cover-primary" });
     const pickers = h("div", { class: "quickpick" });
     const chips2 = [...byEmail.values()].slice(0, 8).map((q5) => {
       const c2 = state.carriers.find((x2) => String(x2.email || "").toLowerCase() === q5.email);
@@ -13124,6 +13258,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           rate3.value = String(q5.rate);
           upd();
         }
+        autoPick();
       } }, (c2 ? c2.carrierName || q5.email : q5.email) + (q5.rate ? " \xB7 " + money3(q5.rate) : ""));
     });
     if (chips2.length) pickers.append(h("span", { class: "muted small" }, "Replied to this load: "), chips2);
@@ -13147,19 +13282,42 @@ svg.leaflet-image-layer.leaflet-interactive path {
     };
     rate3.addEventListener("input", upd);
     upd();
+    const emailsFor = () => {
+      const out = [email.value];
+      const nm2 = name.value.trim().toLowerCase();
+      const md = mc.value.replace(/\D/g, "");
+      for (const c2 of state.carriers) {
+        if (nm2 && String(c2.carrierName || "").trim().toLowerCase() === nm2 || md && String(c2.mc || "").replace(/\D/g, "") === md) out.push(c2.email);
+      }
+      return out;
+    };
+    const autoPick = () => {
+      if (postingTouched || members.length < 2) return;
+      const hit = detectCoverPosting({ members, inquiries: state.inquiries, emails: emailsFor(), rate: rate3.value });
+      postingSel.value = hit ? hit.postingId : preset.postingId || head.id;
+      const m2 = hit && members.find((x2) => x2.id === hit.postingId);
+      postingHint.textContent = m2 ? "Picked for you: this carrier " + hit.why + " (" + (gridLabel(m2.variant) || "Single") + "). Change it if that is wrong." : "";
+    };
+    for (const el of [name, email, mc]) {
+      el.addEventListener("input", autoPick);
+      el.addEventListener("change", autoPick);
+    }
+    rate3.addEventListener("input", autoPick);
+    setTimeout(autoPick, 0);
     const body = h(
       "div",
       null,
       h("p", { class: "muted" }, `${box.title} \xB7 ${members.length} posting${members.length === 1 ? "" : "s"}. This is recorded in the Cover Log first - then the load leaves the board. Press Enter to log it.`),
       mem2 ? h("div", { class: "banner" }, laneMemoryText(mem2)) : null,
-      field("Which posting covered it?", postingSel, members.length > 1 ? "Pick the exact origin/destination pairing the carrier booked (A-A is the original)." : null),
+      field("Which posting covered it?", h("div", null, postingSel, postingHint), members.length > 1 ? "Pick the exact origin/destination pairing the carrier booked (A-A is the original)." : null),
       pickers,
       dl,
       h("div", { class: "grid2" }, field("Carrier", name), field("E-mail", email), field("MC / DOT", mc), field("Phone", phone)),
       field("Rate", rate3, null),
       hint,
       field("Note", note2),
-      h("label", { class: "inl" }, addNew, " Add this carrier to the Carrier Database if they are new")
+      h("label", { class: "inl" }, addNew, " Add this carrier to the Carrier Database if they are new"),
+      h("label", { class: "inl", title: "Primary carriers are suggested first, with an e-mail draft and a call script, whenever you post a load on this lane." }, makePrimary, ` Mark as a primary carrier for ${head.originCity}, ${head.originState} to ${head.destCity}, ${head.destState}`)
     );
     modal({
       title: "Mark covered",
@@ -13178,9 +13336,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
             rate: safeNumeric(rate3.value) || "",
             note: note2.value.trim(),
             addCarrier: addNew.checked,
+            markPrimary: makePrimary.checked,
             carrier: { name: name.value.trim(), email: email.value.trim(), mc: mc.value.trim(), phone: phone.value.trim() }
           });
-          if (e) toast(`Covered and logged${e.rate ? " at " + money3(e.rate) : ""}.`, "ok");
+          if (e) toast(`Covered and logged${e.rate ? " at " + money3(e.rate) : ""}${makePrimary.checked && (email.value.trim() || name.value.trim()) ? ". " + (name.value.trim() || email.value.trim()) + " is now a primary for this lane" : ""}.`, "ok");
         } }
       ]
     });
@@ -14015,7 +14174,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
   // js/core/trucks.js
   function buildTruck(input2, me3, { now = Date.now(), zipMap = null, ttlHours = DEFAULT_TTL_HOURS, id = "" } = {}) {
-    const email = emailOf(input2.email), phone = phoneOf(input2.phone);
+    const email = emailOf2(input2.email), phone = phoneOf(input2.phone);
     const mcRaw = oneLine(input2.mc, 30), mc = parseMcDot(mcRaw);
     const carrierName = oneLine(input2.carrierName, 80);
     if (!carrierName && !mc && !email && !phone) return { ok: false, error: "Enter the carrier: a name, an MC number, an e-mail or a phone number." };
@@ -14042,7 +14201,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         id: id || "",
         uid: me3.uid,
         by: oneLine(me3.name, 60),
-        byEmail: emailOf(me3.email),
+        byEmail: emailOf2(me3.email),
         at: now,
         exp,
         carrierName,
@@ -14080,12 +14239,12 @@ svg.leaflet-image-layer.leaflet-interactive path {
       id: oneLine(raw.id || id, 40),
       uid: oneLine(raw.uid, 80),
       by: oneLine(raw.by, 60),
-      byEmail: emailOf(raw.byEmail),
+      byEmail: emailOf2(raw.byEmail),
       at: Number(raw.at),
       exp: Number(raw.exp),
       carrierName: oneLine(raw.carrierName, 80),
       mc: oneLine(raw.mc, 30),
-      email: emailOf(raw.email),
+      email: emailOf2(raw.email),
       phone: phoneOf(raw.phone),
       equip: oneLine(raw.equip || "V", 4).toUpperCase(),
       oCity: oneLine(raw.oCity, 60),
@@ -14239,7 +14398,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         id,
         uid: me3.uid,
         by: oneLine(me3.name, 60),
-        byEmail: emailOf(me3.email),
+        byEmail: emailOf2(me3.email),
         at: now,
         exp: now + Math.min(Math.max(ttlHours, 1), 72) * HOUR,
         status: "open",
@@ -14269,7 +14428,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       id: oneLine(raw.id || id, 40),
       uid: oneLine(raw.uid, 80),
       by: oneLine(raw.by, 60),
-      byEmail: emailOf(raw.byEmail),
+      byEmail: emailOf2(raw.byEmail),
       at: Number(raw.at),
       exp: Number(raw.exp),
       status: ["open", "covered", "closed"].includes(raw.status) ? raw.status : "open",
@@ -14305,7 +14464,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       tip.carrierName = oneLine(input2.carrierName, 80);
       const mc = parseMcDot(input2.mc);
       tip.mc = mc ? (mc.type === "DOT" ? "DOT " : "MC ") + mc.num : oneLine(input2.mc, 30);
-      tip.email = emailOf(input2.email);
+      tip.email = emailOf2(input2.email);
       tip.phone = phoneOf(input2.phone);
       if (!tip.carrierName && !tip.mc) return { ok: false, error: "Give the carrier a name or an MC number." };
       if (!tip.email && !tip.phone) return { ok: false, error: "Add an e-mail or phone so the owner can reach the carrier." };
@@ -14335,7 +14494,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       text: multiLine(raw.text, 400),
       carrierName: oneLine(raw.carrierName, 80),
       mc: oneLine(raw.mc, 30),
-      email: emailOf(raw.email),
+      email: emailOf2(raw.email),
       phone: phoneOf(raw.phone),
       rate: rate2(raw.rate),
       city: oneLine(raw.city, 60),
@@ -14648,7 +14807,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       const u = user() || {};
       return { uid: u.uid || "", email: u.email || "", name: oneLine(p2.name || (u.email || "").split("@")[0] || "Teammate", 60) };
     }
-    return { uid: net.cfg.localUid, email: emailOf(b2.contactEmail) || "", name: oneLine(p2.name || "Teammate", 60) };
+    return { uid: net.cfg.localUid, email: emailOf2(b2.contactEmail) || "", name: oneLine(p2.name || "Teammate", 60) };
   }
   async function connect2() {
     transport = null;
@@ -14831,7 +14990,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           t3.list("posts"),
           t3.laneList(monthKey(Date.now() - (DEFAULTS.days + 31) * DAY2))
         ]);
-        net.members = members.map((r) => ({ uid: r.key, name: oneLine(r.value && r.value.name, 60), email: emailOf(r.value && r.value.email), at: Number(r.value && r.value.at) || 0, seen: Number(r.value && r.value.seen) || 0 }));
+        net.members = members.map((r) => ({ uid: r.key, name: oneLine(r.value && r.value.name, 60), email: emailOf2(r.value && r.value.email), at: Number(r.value && r.value.at) || 0, seen: Number(r.value && r.value.seen) || 0 }));
         net.trucks = vals(trucks, cleanTruck);
         net.tstat = tstat.map((r) => cleanStat({ ...r.value, id: r.value && r.value.id ? r.value.id : r.key })).filter(Boolean);
         net.rescues = vals(rescues, cleanRescue);
@@ -16185,7 +16344,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
           toast("Blank row added.", "ok");
           return p2;
         } }, "Add blank row"),
-        h("span", { class: "muted small", title: "Change this in System > Matrix" }, state.settings.matrixMode === "ask" ? "You will be asked before the 9 postings are built." : "Each load becomes 9 nearby postings automatically.")
+        h("span", { class: "muted small", title: "Change this in System > Matrix" }, state.settings.matrixMode === "ask" ? `You will be asked before the ${layoutCount(state.settings)} postings are built.` : `Each load becomes ${layoutCount(state.settings)} nearby postings automatically.`)
       )
     );
   }
@@ -16209,7 +16368,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         made++;
       }
     }
-    if (made) toast(`3 \xD7 3 matrix built for ${made} load${made === 1 ? "" : "s"}${asked ? ` (${asked} confirmed by you)` : ""}.`, "ok");
+    if (made) toast(`${layoutCount(state.settings)}-posting matrix built for ${made} load${made === 1 ? "" : "s"}${asked ? ` (${asked} confirmed by you)` : ""}.`, "ok");
   }
   async function matrixFlow(p2) {
     const plan = actions.previewMatrix(p2.id);
@@ -16251,7 +16410,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       const caches = plan.caches, attr = attributionFromLog(state.coverLog);
       const remember = h("input", { type: "checkbox", "data-live": "" });
       const why = plan.quality.reasons.length ? h("div", { class: "banner" }, h("b", null, "Why you are being asked: "), plan.quality.reasons.join(" ")) : h("p", { class: "muted" }, 'You chose "ask before building" in System > Matrix.');
-      const msg = h("pre", { class: "plain small" }, buildPreviewMessage(plan.origins, plan.dests));
+      const msg = h("pre", { class: "plain small" }, buildPreviewMessage(plan.origins, plan.dests, layoutOf(state.settings)));
       let done = false;
       const body = h(
         "div",
@@ -16272,7 +16431,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             done = true;
             resolve(false);
           } },
-          { label: "Create 9 postings", kind: "primary", onClick: async () => {
+          { label: "Create " + layoutCount(state.settings) + " postings", kind: "primary", onClick: async () => {
             if (remember.checked) {
               const pins = { ...state.settings.matrixPins || {} };
               pins[pinKey(plan.origins[0].city, plan.origins[0].state)] = plan.origins.slice(1).map((o) => ({ city: o.city, state: o.state }));
@@ -17926,28 +18085,6 @@ ${d2.body}`, "E-mail text copied. Attach the CSV you downloaded.");
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
         },
         {
-          id: "light",
-          label: "Light",
-          url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-          host: "https://*.basemaps.cartocdn.com",
-          subdomains: "abcd",
-          maxZoom: 20,
-          retina: true,
-          dark: false,
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>'
-        },
-        {
-          id: "dark",
-          label: "Dark",
-          url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-          host: "https://*.basemaps.cartocdn.com",
-          subdomains: "abcd",
-          maxZoom: 20,
-          retina: true,
-          dark: true,
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>'
-        },
-        {
           id: "satellite",
           label: "Satellite",
           url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
@@ -17970,10 +18107,10 @@ ${d2.body}`, "E-mail text copied. Attach the CSV you downloaded.");
         }
       ];
       layerById = (id) => TILE_LAYERS.find((l) => l.id === id) || null;
-      defaultLayerFor = (theme, saved) => layerById(saved) ? saved : theme === "light" ? "streets" : "dark";
+      defaultLayerFor = (theme, saved) => layerById(saved) ? saved : "streets";
       nextLayer = (tried = []) => {
         const t3 = new Set(tried);
-        const order = ["light", "streets", "dark", "satellite", "terrain"];
+        const order = ["streets", "satellite", "terrain"];
         return order.find((id) => !t3.has(id)) || "";
       };
       MAP_IMG_HOSTS = [...new Set(TILE_LAYERS.flatMap((l) => [l.host, ...l.labels ? [new URL(l.labels).origin] : []]))];
@@ -22515,13 +22652,13 @@ Download anyway?`, "Download anyway");
       } }, icon("send", 15), "Carrier outreach"),
       h("button", { class: "btn", type: "button", "data-act": "mark-covered", title: "Log which posting and carrier covered it, then remove the load", onclick: () => coverModal(b2) }, icon("check", 15), "Mark covered"),
       h("button", { class: "btn", type: "button", "data-act": "copy-lane-details", title: "Copy the original load details (the pasted load text)", onclick: (e) => copyLoadDetails(b2.members, e.currentTarget) }, icon("copy", 15), "Copy details"),
-      single ? h("button", { class: "btn", type: "button", "data-act": "build-matrix", title: "Build the 9-posting matrix", onclick: () => matrixFlow(head) }, "Build 3\xD73 matrix") : null,
+      single ? h("button", { class: "btn", type: "button", "data-act": "build-matrix", title: "Build the " + layoutCount(state.settings) + "-posting matrix", onclick: () => matrixFlow(head) }, "Build 3\xD73 matrix") : null,
       coverTools(b2, head),
       rescueButton(b2, head, { csv: () => downloadDat(single ? "one" : "group", b2.members, "Load") }),
       menu("More actions for this load", [
         { label: "View / edit load details and reply note", act: "edit-lane-details", run: () => editDetails(b2) },
         !single ? { label: "Reshuffle postings (new nearby cities)", act: "reshuffle", run: async () => {
-          if (!await confirmDialog("Reshuffle postings", "The 8 nearby postings are replaced with new cities that have a higher chance of getting covered (ranked by cover history, inquiries and carrier density; cities already tried are skipped). The Original posting, target rate and any DAT rates stay.", "Reshuffle")) return;
+          if (!await confirmDialog("Reshuffle postings", "The nearby postings are replaced with new cities that have a higher chance of getting covered (ranked by cover history, inquiries and carrier density; cities already tried are skipped). The Original posting, target rate and any DAT rates stay. The load will have " + layoutCount(state.settings) + " postings (change that in System > 3 \xD7 3 matrix).", "Reshuffle")) return;
           const res = await actions.reshuffleMatrix(head.id);
           if (!res.ok) return toast(res.error, "err", 7e3);
           toast("Postings reshuffled. Download the DAT CSV again and re-upload it.", "ok", 7e3);
@@ -22686,7 +22823,7 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
       "ol",
       { class: "getstarted", "data-test": "start-guide" },
       step2(1, "Paste your load", 'Paste the load in the box below, or just type a lane like "aiken sc to fletcher ok". It is read as you paste; fix anything highlighted.'),
-      step2(2, "Set one target rate", "The load becomes 9 nearby postings on its own. Type one rate for all of them and press Add."),
+      step2(2, "Set one target rate", `The load becomes ${layoutCount(state.settings)} nearby postings on its own. Type one rate for all of them and press Add.`),
       step2(3, "Download the DAT CSV", "Upload it in DAT\u2019s bulk posting tool, then use Carrier outreach to draft e-mails to your best carriers.")
     );
   }
@@ -22860,6 +22997,7 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
       init_links();
       init_defaults();
       init_model();
+      init_matrix();
       init_dat();
       init_loaddetails();
       init_worklist();
@@ -27143,12 +27281,18 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
       "div",
       null,
       h("p", { class: "muted" }, "The 3 \xD7 3 matrix picks two alternate origins and two alternate destinations that sit where the most trucks are, using population, your own cover history and the lane length. It adapts: in a dense metro it picks the close, big markets; in thin country it reaches farther."),
-      select("matrixMode", "When a load is added", [["auto", "Build the 3 \xD7 3 automatically (ask only when the cities look odd)"], ["ask", "Always show me the cities before building"]]),
-      h("h4", null, "Cities you told it to remember"),
+      select(
+        "matrixLayout",
+        "Postings built per load",
+        [["grid9", "Nine postings: the full 3 \xD7 3 grid (A-A, A-B, A-C \u2026 C-C)"], ["diag3", "Three postings only: A-A, B-B and C-C"]],
+        "Three postings uses the same alternate cities but skips the cross pairings. Example: Aiken, SC to Fletcher, OK becomes Aiken, SC to Fletcher, OK; Augusta, GA to Wichita Falls, TX; and Lexington, SC to Lexington, OK. Applies to loads you build or reshuffle from now on; loads already on the board keep the postings they have."
+      ),
+      select("matrixMode", "When a load is added", [["auto", "Build the matrix automatically (ask only when the cities look odd)"], ["ask", "Always show me the cities before building"]]),
+      h("h4", null, "Cities it remembers"),
       pins.length ? h(
         "table",
         { class: "lanetable" },
-        h("thead", null, h("tr", null, ["For", "Always use", ""].map((x2) => h("th", null, x2)))),
+        h("thead", null, h("tr", null, ["Pickups / drops near", "Always use", ""].map((x2) => h("th", null, x2)))),
         h("tbody", null, pins.map(([k2, v]) => h(
           "tr",
           null,
@@ -27160,7 +27304,7 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
             await actions.saveSettings({ matrixPins: p2 });
           } }, "Forget"))
         )))
-      ) : h("p", { class: "muted" }, 'None. In the matrix preview, tick "Remember these picks" to pin cities for an origin or destination.')
+      ) : h("p", { class: "muted" }, 'None yet. Change the city or state on any nearby posting (say Lawton, OK to Denton, TX) and it is remembered here automatically, or tick "Remember these picks" in the matrix preview.')
     );
   }
   function carriersSection(s) {
@@ -27306,7 +27450,7 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
       section("ladder", "Counter ladder and reply wording", `Book within ${s.ladderBookPct}%, split within ${s.ladderSplitPct}% of target`, ladderSection(s)),
       section("truck", "Truck-availability e-mail", 'Wording for the one-click "Truck?" button', truckSection(s)),
       section("strategy", "Posting strategy by lane length", `Local < ${s.laneLocalMax} mi \xB7 Regional to ${s.laneRegionalMax} mi \xB7 Long beyond`, strategySection(s)),
-      section("matrix", "3 \xD7 3 matrix", s.matrixMode === "ask" ? "Always asks before building" : "Builds automatically", matrixSection(s)),
+      section("matrix", "3 \xD7 3 matrix", (s.matrixLayout === "diag3" ? "Three postings per load. " : "Nine postings per load. ") + (s.matrixMode === "ask" ? "Always asks before building" : "Builds automatically"), matrixSection(s)),
       section("carriers", "Carriers, outreach and blocklists", `Radius ${s.carrierRadiusMiles} mi \xB7 DAT contact: ${s.defaultContact}`, carriersSection(s)),
       section("reach", "DAT reach (more inquiries)", (s.postBroadEquip ? "Wider equipment on" : "Exact equipment") + (s.postExtended ? " \xB7 Extended Network on" : ""), reachSection(s)),
       section("expiry", "Auto-expiry", s.autoExpire ? "On: loads retire after pickup" : "Off", expirySection(s)),

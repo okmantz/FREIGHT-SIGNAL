@@ -19,6 +19,37 @@ const slim = (p) => {
   return o;
 };
 
+const emailOf = (v) => { const m = /[^\s<>"',;()]+@[^\s<>"',;()]+\.[^\s<>"',;()]+/.exec(String(v ?? '')); return m ? m[0].toLowerCase() : ''; };
+const toTime = (v) => { const t = Date.parse(v); return Number.isFinite(t) ? t : 0; };
+
+/**
+ * v25: WHICH POSTING GOT THE COVER. When a load is marked covered, find the posting the carrier actually answered, so the cover is credited to the right one of the nine (or three)
+ * instead of always the first. Evidence is the inquiries on this load's postings whose sender is the carrier (any of the carrier's e-mail addresses):
+ *   1. an inquiry whose quoted rate equals the rate being logged (they booked what they quoted on that posting),
+ *   2. else a posting where the carrier quoted a rate at all,
+ *   3. else the posting with the most back-and-forth with them, then the most recent one.
+ * Outreach drafts are NOT evidence (the engine sends them for the Original, whatever the carrier ends up answering).
+ * Returns { postingId, why, sure } or null when the carrier has not written about any posting of this load (the caller keeps the first posting).
+ */
+export function detectCoverPosting({ members = [], inquiries = [], emails = [], rate = '' } = {}) {
+  const want = new Set((Array.isArray(emails) ? emails : [emails]).map(emailOf).filter(Boolean));
+  if (!want.size) return null;
+  const byId = new Map(members.map((m, i) => [m.id, { m, order: i }]));
+  const per = new Map();
+  for (const q of inquiries) {
+    if (!byId.has(q.postingId) || !want.has(emailOf(q.senderEmail))) continue;
+    const e = per.get(q.postingId) || { id: q.postingId, n: 0, events: 0, quoted: false, rateHit: false, last: 0 };
+    e.n++; e.events += safeNumeric(q.eventCount) || 1;
+    const r = safeNumeric(q.lastCarrierRate);
+    if (r > 0) { e.quoted = true; if (safeNumeric(rate) > 0 && Math.abs(r - safeNumeric(rate)) < 0.5) e.rateHit = true; }
+    e.last = Math.max(e.last, toTime(q.dateCounted));
+    per.set(q.postingId, e);
+  }
+  if (!per.size) return null;
+  const best = [...per.values()].sort((a, b) => (b.rateHit - a.rateHit) || (b.quoted - a.quoted) || (b.events - a.events) || (b.last - a.last) || (byId.get(a.id).order - byId.get(b.id).order))[0];
+  return { postingId: best.id, sure: best.rateHit, why: best.rateHit ? 'quoted this rate on it' : best.quoted ? 'quoted a rate on it' : 'replied about it' };
+}
+
 /**
  * Build the log record for a group that is leaving the board.
  *   members : every posting of the group

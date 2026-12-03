@@ -35,7 +35,7 @@ try {
   await pg.waitForSelector('[data-test=map-states] li', { timeout: 25000 }).catch(() => {});
   check('lane map opens from the single file with route, miles and states', (await pg.locator('.fm-map.leaflet-container').count()) === 1 && (await pg.locator('[data-test=map-miles] .fm-src').count()) === 1 && (await pg.locator('[data-test=map-states] li').count()) >= 2);
   check('no console errors / CSP violations', errs.length === 0, errs.join(' | '));
-  check('no network requests except the map hosts', ext.every(u => /^https:\/\/(tile\.openstreetmap\.org|[a-d]\.basemaps\.cartocdn\.com|server\.arcgisonline\.com|[a-c]\.tile\.opentopomap\.org|valhalla1\.openstreetmap\.de|router\.project-osrm\.org)\//.test(u)), ext.join(' | '));
+  check('no network requests except the map hosts', ext.every(u => /^https:\/\/(tile\.openstreetmap\.org|server\.arcgisonline\.com|[a-c]\.tile\.opentopomap\.org|valhalla1\.openstreetmap\.de|router\.project-osrm\.org)\//.test(u)), ext.join(' | '));
 } catch (e) { check('aborted', false, e.message.split('\n')[0]); }
 await b.close();
 process.exit(res.every(Boolean) ? 0 : 1);

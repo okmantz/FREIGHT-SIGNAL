@@ -250,11 +250,13 @@ function matrixSection(s) {
   const pins = Object.entries(s.matrixPins || {});
   return h('div', null,
     h('p', { class: 'muted' }, 'The 3 × 3 matrix picks two alternate origins and two alternate destinations that sit where the most trucks are, using population, your own cover history and the lane length. It adapts: in a dense metro it picks the close, big markets; in thin country it reaches farther.'),
-    select('matrixMode', 'When a load is added', [['auto', 'Build the 3 × 3 automatically (ask only when the cities look odd)'], ['ask', 'Always show me the cities before building']]),
-    h('h4', null, 'Cities you told it to remember'),
-    pins.length ? h('table', { class: 'lanetable' }, h('thead', null, h('tr', null, ['For', 'Always use', ''].map(x => h('th', null, x)))),
+    select('matrixLayout', 'Postings built per load', [['grid9', 'Nine postings: the full 3 × 3 grid (A-A, A-B, A-C … C-C)'], ['diag3', 'Three postings only: A-A, B-B and C-C']],
+      'Three postings uses the same alternate cities but skips the cross pairings. Example: Aiken, SC to Fletcher, OK becomes Aiken, SC to Fletcher, OK; Augusta, GA to Wichita Falls, TX; and Lexington, SC to Lexington, OK. Applies to loads you build or reshuffle from now on; loads already on the board keep the postings they have.'),
+    select('matrixMode', 'When a load is added', [['auto', 'Build the matrix automatically (ask only when the cities look odd)'], ['ask', 'Always show me the cities before building']]),
+    h('h4', null, 'Cities it remembers'),
+    pins.length ? h('table', { class: 'lanetable' }, h('thead', null, h('tr', null, ['Pickups / drops near', 'Always use', ''].map(x => h('th', null, x)))),
       h('tbody', null, pins.map(([k, v]) => h('tr', null, h('td', null, k.replace('|', ', ').toUpperCase()), h('td', null, (v || []).map(c => `${c.city}, ${c.state}`).join(' and ')),
-        h('td', null, h('button', { class: 'btn small danger', type: 'button', onclick: async () => { const p = { ...(s.matrixPins || {}) }; delete p[k]; await actions.saveSettings({ matrixPins: p }); } }, 'Forget')))))) : h('p', { class: 'muted' }, 'None. In the matrix preview, tick "Remember these picks" to pin cities for an origin or destination.'));
+        h('td', null, h('button', { class: 'btn small danger', type: 'button', onclick: async () => { const p = { ...(s.matrixPins || {}) }; delete p[k]; await actions.saveSettings({ matrixPins: p }); } }, 'Forget')))))) : h('p', { class: 'muted' }, 'None yet. Change the city or state on any nearby posting (say Lawton, OK to Denton, TX) and it is remembered here automatically, or tick "Remember these picks" in the matrix preview.'));
 }
 
 function carriersSection(s) {
@@ -336,7 +338,7 @@ export function render() {
     section('ladder', 'Counter ladder and reply wording', `Book within ${s.ladderBookPct}%, split within ${s.ladderSplitPct}% of target`, ladderSection(s)),
     section('truck', 'Truck-availability e-mail', 'Wording for the one-click "Truck?" button', truckSection(s)),
     section('strategy', 'Posting strategy by lane length', `Local < ${s.laneLocalMax} mi · Regional to ${s.laneRegionalMax} mi · Long beyond`, strategySection(s)),
-    section('matrix', '3 × 3 matrix', s.matrixMode === 'ask' ? 'Always asks before building' : 'Builds automatically', matrixSection(s)),
+    section('matrix', '3 × 3 matrix', (s.matrixLayout === 'diag3' ? 'Three postings per load. ' : 'Nine postings per load. ') + (s.matrixMode === 'ask' ? 'Always asks before building' : 'Builds automatically'), matrixSection(s)),
     section('carriers', 'Carriers, outreach and blocklists', `Radius ${s.carrierRadiusMiles} mi · DAT contact: ${s.defaultContact}`, carriersSection(s)),
     section('reach', 'DAT reach (more inquiries)', (s.postBroadEquip ? 'Wider equipment on' : 'Exact equipment') + (s.postExtended ? ' · Extended Network on' : ''), reachSection(s)),
     section('expiry', 'Auto-expiry', s.autoExpire ? 'On: loads retire after pickup' : 'Off', expirySection(s)),

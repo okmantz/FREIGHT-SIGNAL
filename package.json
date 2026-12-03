@@ -20,7 +20,8 @@
     "test:v20": "node tests/e2e/v20.mjs",
     "test:v21": "node tests/e2e/v21.mjs",
     "test:v23": "node tests/e2e/v23.mjs",
-    "test:v24": "node tests/e2e/v24.mjs"
+    "test:v24": "node tests/e2e/v24.mjs",
+    "test:v25": "node tests/e2e/v25.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",

@@ -35,13 +35,13 @@ A local-first browser application that replaces the Excel (ThisWorkbook VBA) + O
 
 ## Documentation
 
-`docs/` — [CHANGELOG-v16](docs/CHANGELOG-v16.md) · [NETWORK](docs/NETWORK.md) (Team Network, v14) · [CLOUD-SETUP](docs/CLOUD-SETUP.md) · [AUDIT](docs/AUDIT.md) · [OPEN-QUESTIONS](docs/OPEN-QUESTIONS.md) · [FEATURES](docs/FEATURES.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) · [DATA-STORAGE](docs/DATA-STORAGE.md) · [SECURITY-IT-REVIEW](docs/SECURITY-IT-REVIEW.md) · [PARITY-CHECKLIST](docs/PARITY-CHECKLIST.md) · [TEST-RESULTS](docs/TEST-RESULTS.md) · [LIMITATIONS](docs/LIMITATIONS.md) · [TROUBLESHOOTING](docs/TROUBLESHOOTING.md)
+`docs/` — [CHANGELOG-v25](docs/CHANGELOG-v25.md) · [CHANGELOG-v16](docs/CHANGELOG-v16.md) · [NETWORK](docs/NETWORK.md) (Team Network, v14) · [CLOUD-SETUP](docs/CLOUD-SETUP.md) · [AUDIT](docs/AUDIT.md) · [OPEN-QUESTIONS](docs/OPEN-QUESTIONS.md) · [FEATURES](docs/FEATURES.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) · [DATA-STORAGE](docs/DATA-STORAGE.md) · [SECURITY-IT-REVIEW](docs/SECURITY-IT-REVIEW.md) · [PARITY-CHECKLIST](docs/PARITY-CHECKLIST.md) · [TEST-RESULTS](docs/TEST-RESULTS.md) · [LIMITATIONS](docs/LIMITATIONS.md) · [TROUBLESHOOTING](docs/TROUBLESHOOTING.md)
 
 ## Tests
 
 ```
 npm install
-npm test                 # 157 unit tests (node:test)
+npm test                 # 317 unit tests (node:test)
 npx playwright install chromium   # or: PW_CHROME=/path/to/chrome
 npm run test:e2e         # 35 browser checks against a local server
 npm run test:local       # 16 browser checks of on-computer accounts (several people, upgrade, reset, delete)

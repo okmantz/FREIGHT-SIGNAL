@@ -1,18 +1,14 @@
-Freight Signal v24 update: paste these files over the repo (same paths, keep the folders), commit, push.
+Freight Signal v25 update: paste these files over the repo (same paths, keep the folders), commit, push.
 
-NEW: Open map. On any load: Find trucks > Plan the move > "Open map: lane, pickup, drop and route". A pop-up map with the pickup (P), the drop (D), the road route
-     between them (truck routing), road miles, drive time and driver days, miles in each state, the nine DAT posting markets, open trucks and mileage rings.
-     Zoom with the wheel, the + / - buttons, double-click or pinch; drag to look around; Fit route; Full screen; Streets / Light / Dark / Satellite / Terrain; Go to a city or ZIP.
-     The road miles are saved on the load and used for the rate suggestion.
-FIXED: Auto Rescue reshuffle. It no longer stops after 6 rounds, it keeps going as long as the rescue runs (reach widens for 6 rounds, then starts over), every round puts in
-     different cities and prefers a state that earlier rounds did not use, a failed reshuffle no longer uses up a round, it catches up the moment you come back to the tab,
-     and you get a notice on every page when it happens.
-BETTER ENGINE: rate suggestions ignore outliers and add a pickup-is-close premium, use road miles from the map when you have opened it, and truck matching scores road distance
-     instead of straight-line distance.
-See docs/CHANGELOG-v24.md.
-
-NETWORK: the map is the only new network use, and only while the map window is open. See docs/NETWORK.md. Map tiles and routes come from free public servers
-     (OpenStreetMap, Carto, Esri, OpenTopoMap, FOSSGIS Valhalla, OSRM demo). Fine for your own team; if you sell or license the app, switch to a paid tile and routing provider (the hosts are all in js/core/maplayers.js and js/core/routing.js).
+MAP: the Dark and Light styles are gone (they needed an API key and showed a blank map). The lane map offers Streets / Satellite / Terrain and opens on Streets, so the
+     map and the route are visible right away. (Find trucks > Plan the move > "Open map".)
+3 POSTINGS: System > 3 x 3 matrix > "Postings built per load". Choose "Three postings only" and each load becomes A-A, B-B and C-C
+     (for example Aiken SC to Fletcher OK, Augusta GA to Wichita Falls TX, Lexington SC to Lexington OK) instead of nine. Default stays nine.
+REMEMBERS YOUR EDITS: change the city or state of a nearby posting (Lawton OK to Denton TX) and the next load from / to the same market is built with your cities.
+     System > 3 x 3 matrix > "Cities it remembers" lists them and has Forget.
+MARK COVERED: new checkbox "Mark as a primary carrier for this lane" (off by default), and the "Which posting covered it?" box now picks the posting the carrier actually
+     answered (first posting if it cannot tell).
+See docs/CHANGELOG-v25.md.
 
 dist/freight-signal.html is the rebuilt single-file version; it is only needed if you use that file.
 After deploying, hard-refresh once (Ctrl+Shift+R).

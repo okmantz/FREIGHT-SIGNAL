@@ -11,6 +11,20 @@ import { classifyLane, DEFAULT_STRATEGIES, ringsFor } from './lanes.js';
 import { attributionFromLog } from './coverlog.js';
 import { buildWeightedCaches } from './effectiveness.js';
 
+/**
+ * v25: the posting layouts a load can be built in.
+ *   grid9 - the full 3 x 3: original + 8 (every origin A/B/C with every destination A/B/C).
+ *   diag3 - three postings: A-A (the original), B-B and C-C. Same alternate cities, just not every pairing.
+ * The variants keep their grid names (B-B is "Nearby 4", C-C is "Nearby 8"), so labels, the map, DAT export and cover tracking all work for both layouts.
+ */
+export const MATRIX_LAYOUTS = { grid9: { label: 'Nine postings (the full 3 × 3 grid)', count: 9 }, diag3: { label: 'Three postings (A-A, B-B and C-C)', count: 3 } };
+export const layoutOf = (settings) => (settings && settings.matrixLayout === 'diag3' ? 'diag3' : 'grid9');
+export const layoutCount = (settings) => MATRIX_LAYOUTS[layoutOf(settings)].count;
+/** The grid cells [originIndex, destIndex] a layout builds, original (0,0) first. */
+export const layoutCells = (layout) => (layout === 'diag3' ? [[0, 0], [1, 1], [2, 2]] : [0, 1, 2].flatMap(i => [0, 1, 2].map(j => [i, j])));
+/** "Nearby n" number of a grid cell (origin outer, destination inner, (0,0) skipped). */
+export const nearbyNumber = (i, j) => i * 3 + j;
+
 /** BuildInquiryCaches: origin / destination / lane inquiry counts from the Inquiry Log. */
 export function buildInquiryCaches(inquiries, opts = {}) {
   const lane = new Map(), origin = new Map(), dest = new Map();
@@ -122,6 +136,13 @@ export function selectAlternates(zm, args) {
     const picks = pins.slice(0, 2).map(m => toPick(m, calculateDistanceMiles(center.lat, center.lng, m.lat, m.lng)));
     return { picks, ring, pinned: true, ranked };
   }
+  // v25: one remembered pick (the other slot was never edited / could not be resolved): keep it in its slot and let the ranking fill the other
+  if (pins.length === 1 && center && ranked.length) {
+    const pinned = toPick(pins[0], calculateDistanceMiles(center.lat, center.lng, pins[0].lat, pins[0].lng));
+    const minSepOne = Math.max(4, ideal * 0.8);
+    const other = ranked.find(c => c.key !== pinned.key && calculateDistanceMiles(pinned.lat, pinned.lng, c.lat, c.lng) >= minSepOne) || ranked.find(c => c.key !== pinned.key);
+    if (other) return { picks: [pinned, other], ring, pinned: true, ranked };
+  }
   if (ranked.length < 2) return null;
   const minSep = Math.max(4, ideal * 0.8);
   let first = ranked[0];
@@ -153,6 +174,39 @@ export function selectAlternates(zm, args) {
 export function selectTwoAlternates(zm, caches, centerZip, originalCity, originalState, otherCity, otherState, selectingOrigin, strategy = DEFAULT_STRATEGIES.regional) {
   const r = selectAlternates(zm, { centerCity: originalCity, centerState: originalState, centerZip, otherCity, otherState, selectingOrigin, strategy, caches });
   return r ? r.picks : null;
+}
+
+/**
+ * v25: LEARN A HAND EDIT. When a broker changes a nearby posting's city or state on the load card (say Lawton, OK -> Denton, TX), the matrix for that end of the lane is
+ * remembered, so the next load from (or to) the same market is built with the cities they actually use. This reads the group as it is NOW (the edited posting wins for
+ * its own grid slot) and returns the updated pins, or null when there is nothing to learn (the Original row, a slot-A end, a city the ZIP Map does not know yet, no change).
+ * Pins are per market, exactly like "Remember these picks" in the matrix preview: pins['aiken|sc'] = [{city,state},{city,state}] = alternates B and C.
+ * `touched` = the posting fields that changed (e.g. ['originState']). Pure: the caller saves the returned pins.
+ */
+export function learnPinsFromEdit({ edited, touched = [], members = [], zipMap, pins = {} }) {
+  const head = members.find(m => m.variant === 'Original');
+  const k = edited && /^nearby (\d+)$/i.exec(String(edited.variant || ''));
+  if (!head || !k || !zipMap || !zipMap.size) return null;
+  const n = Number(k[1]), slotO = Math.floor(n / 3), slotD = n % 3;
+  const numOf = (m) => { const x = /^nearby (\d+)$/i.exec(String(m.variant || '')); return x ? Number(x[1]) : -1; };
+  const ordered = members.filter(m => numOf(m) > 0).sort((a, b) => numOf(a) - numOf(b));
+  const sides = [];
+  if (slotO >= 1 && touched.some(f => /^origin(City|State|Zip)$/.test(f))) sides.push({ side: 'origin', key: pinKey(head.originCity, head.originState), cityF: 'originCity', stateF: 'originState', slotOf: (m) => Math.floor(numOf(m) / 3), mine: slotO });
+  if (slotD >= 1 && touched.some(f => /^dest(City|State|Zip)$/.test(f))) sides.push({ side: 'dest', key: pinKey(head.destCity, head.destState), cityF: 'destCity', stateF: 'destState', slotOf: (m) => numOf(m) % 3, mine: slotD });
+  if (!sides.length) return null;
+  const out = { ...pins }; const learned = [];
+  for (const sd of sides) {
+    const pick = (slot) => { const m = slot === sd.mine ? edited : ordered.find(x => sd.slotOf(x) === slot); return m ? zipMap.market(m[sd.cityF], m[sd.stateF]) : null; };
+    const mine = pick(sd.mine); if (!mine) continue;                       // the typed city / state is not in the ZIP Map (yet): wait for the next edit
+    const slots = [1, 2].map(pick);
+    const seen = new Set(); const list = [];
+    for (const mk of slots) { if (mk && !seen.has(mk.key)) { seen.add(mk.key); list.push({ city: mk.city, state: mk.state }); } }
+    if (!list.length) continue;
+    const before = JSON.stringify(pins[sd.key] || []), after = JSON.stringify(list);
+    if (before === after) continue;
+    out[sd.key] = list; learned.push({ side: sd.side, key: sd.key, picks: list });
+  }
+  return learned.length ? { pins: out, learned } : null;
 }
 
 /** Candidate list for the matrix preview pickers. */
@@ -218,17 +272,17 @@ export function planMatrix({ source, zipMap, inquiries, coverLog = [], settings 
 }
 
 /** BuildPreviewMessage */
-export function buildPreviewMessage(origins, dests) {
+export function buildPreviewMessage(origins, dests, layout = 'grid9') {
   let s = 'The matrix will use these markets:\r\n\r\n';
   origins.forEach((o, i) => { s += `Origin ${String.fromCharCode(65 + i)}: ${o.city}, ${o.state} (${fmt1(o.miles)} mi)\r\n`; });
   s += '\r\n';
   dests.forEach((d, j) => { s += `Destination ${String.fromCharCode(65 + j)}: ${d.city}, ${d.state} (${fmt1(d.miles)} mi)\r\n`; });
-  s += '\r\nCreate all 9 combinations?';
+  s += layout === 'diag3' ? '\r\nCreate the 3 postings (A-A, B-B and C-C)?' : '\r\nCreate all 9 combinations?';
   return s;
 }
 
 /**
- * Apply a plan: returns the 9 postings (original first, then Nearby 1..8) in sheet order.
+ * Apply a plan: returns the postings (original first, then Nearby 1..8 for the 3 x 3 grid, or just Nearby 4 and 8 for the three-posting layout) in sheet order.
  * Grid order from the macro: for i in 0..2 (origin), for j in 0..2 (destination), skipping (0,0).
  * Each alternate is a full copy of the source row with P..T, variant, group, alt miles and inquiry count replaced.
  */
@@ -243,26 +297,23 @@ export function applyMatrix({ source, plan, inquiries, settings = DEFAULT_SETTIN
   source.destAltMiles = 0;
   initializeLoadControls(source, settings);
   const rows = [source];
-  let n = 0;
-  for (let i = 0; i < 3; i++) {
-    for (let j = 0; j < 3; j++) {
-      if (i === 0 && j === 0) continue;
-      n++;
-      const o = plan.origins[i], d = plan.dests[j];
-      // The macro copies the whole source row, then overwrites P..T and the matrix columns.
-      const copy = JSON.parse(JSON.stringify(source));
-      copy.id = blankPosting().id;
-      copy.originCity = o.city; copy.originState = o.state; copy.originZip = normalizeZip(o.zip);
-      copy.destCity = d.city; copy.destState = d.state; copy.destZip = normalizeZip(d.zip);
-      copy.variant = 'Nearby ' + n;
-      copy.groupId = groupId;
-      copy.originAltMiles = vbaRound(o.miles, 1);
-      copy.destAltMiles = vbaRound(d.miles, 1);
-      copy.inquiryCount = laneInquiryCount(caches, o.city, o.state, d.city, d.state);
-      initializeLoadControls(copy, settings);
-      copy.outreach = 'No';
-      rows.push(copy);
-    }
+  for (const [i, j] of layoutCells(layoutOf(settings))) {
+    if (i === 0 && j === 0) continue;
+    const n = nearbyNumber(i, j);
+    const o = plan.origins[i], d = plan.dests[j];
+    // The macro copies the whole source row, then overwrites P..T and the matrix columns.
+    const copy = JSON.parse(JSON.stringify(source));
+    copy.id = blankPosting().id;
+    copy.originCity = o.city; copy.originState = o.state; copy.originZip = normalizeZip(o.zip);
+    copy.destCity = d.city; copy.destState = d.state; copy.destZip = normalizeZip(d.zip);
+    copy.variant = 'Nearby ' + n;
+    copy.groupId = groupId;
+    copy.originAltMiles = vbaRound(o.miles, 1);
+    copy.destAltMiles = vbaRound(d.miles, 1);
+    copy.inquiryCount = laneInquiryCount(caches, o.city, o.state, d.city, d.state);
+    initializeLoadControls(copy, settings);
+    copy.outreach = 'No';
+    rows.push(copy);
   }
   return rows;
 }

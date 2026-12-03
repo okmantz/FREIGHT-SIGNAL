@@ -8,6 +8,7 @@ import { state, actions } from '../../store/state.js';
 import { rateViewUrl, ventuskyUrl, findTruckInfo } from '../../core/links.js';
 import { DAT_COLUMNS, EQUIPMENT } from '../../core/defaults.js';
 import { PRIORITIES, laneBoxes, gridLabel, targetForPriority } from '../../core/model.js';
+import { layoutCount } from '../../core/matrix.js';
 import { datTsv, datCsv, datRows, datProblems, datPostings, datFileName, loadRateInfo } from '../../core/dat.js';
 import { originalLoadDetails, copyDetailsMessage, groupNote, detailsWithNote, cleanNote } from '../../core/loaddetails.js';
 import { analyseBoard, matchesQuick } from '../../core/worklist.js';
@@ -402,13 +403,13 @@ function groupBox(r, collapsed, toggle) {
     h('button', { class: 'btn', type: 'button', 'data-act': 'outreach', title: 'Draft carrier outreach for this load, best-matched carriers first (nothing is sent)', onclick: async () => { const x = await actions.runOutreach(head.id); if (x) summaryOutreach(x); } }, icon('send', 15), 'Carrier outreach'),
     h('button', { class: 'btn', type: 'button', 'data-act': 'mark-covered', title: 'Log which posting and carrier covered it, then remove the load', onclick: () => coverModal(b) }, icon('check', 15), 'Mark covered'),
     h('button', { class: 'btn', type: 'button', 'data-act': 'copy-lane-details', title: 'Copy the original load details (the pasted load text)', onclick: (e) => copyLoadDetails(b.members, e.currentTarget) }, icon('copy', 15), 'Copy details'),
-    single ? h('button', { class: 'btn', type: 'button', 'data-act': 'build-matrix', title: 'Build the 9-posting matrix', onclick: () => matrixFlow(head) }, 'Build 3\u00d73 matrix') : null,
+    single ? h('button', { class: 'btn', type: 'button', 'data-act': 'build-matrix', title: 'Build the ' + layoutCount(state.settings) + '-posting matrix', onclick: () => matrixFlow(head) }, 'Build 3\u00d73 matrix') : null,
     coverTools(b, head),
     rescueButton(b, head, { csv: () => downloadDat(single ? 'one' : 'group', b.members, 'Load') }),
     menu('More actions for this load', [
       { label: 'View / edit load details and reply note', act: 'edit-lane-details', run: () => editDetails(b) },
       !single ? { label: 'Reshuffle postings (new nearby cities)', act: 'reshuffle', run: async () => {
-        if (!(await confirmDialog('Reshuffle postings', 'The 8 nearby postings are replaced with new cities that have a higher chance of getting covered (ranked by cover history, inquiries and carrier density; cities already tried are skipped). The Original posting, target rate and any DAT rates stay.', 'Reshuffle'))) return;
+        if (!(await confirmDialog('Reshuffle postings', 'The nearby postings are replaced with new cities that have a higher chance of getting covered (ranked by cover history, inquiries and carrier density; cities already tried are skipped). The Original posting, target rate and any DAT rates stay. The load will have ' + layoutCount(state.settings) + ' postings (change that in System > 3 × 3 matrix).', 'Reshuffle'))) return;
         const res = await actions.reshuffleMatrix(head.id);
         if (!res.ok) return toast(res.error, 'err', 7000);
         toast('Postings reshuffled. Download the DAT CSV again and re-upload it.', 'ok', 7000); } } : null,
@@ -521,7 +522,7 @@ function startGuide() {
   const step = (n, t, d) => h('li', { class: 'gs-step' }, h('span', { class: 'gs-n' }, n), h('div', null, h('b', null, t), h('p', null, d)));
   return h('ol', { class: 'getstarted', 'data-test': 'start-guide' },
     step(1, 'Paste your load', 'Paste the load in the box below, or just type a lane like "aiken sc to fletcher ok". It is read as you paste; fix anything highlighted.'),
-    step(2, 'Set one target rate', 'The load becomes 9 nearby postings on its own. Type one rate for all of them and press Add.'),
+    step(2, 'Set one target rate', `The load becomes ${layoutCount(state.settings)} nearby postings on its own. Type one rate for all of them and press Add.`),
     step(3, 'Download the DAT CSV', 'Upload it in DAT\u2019s bulk posting tool, then use Carrier outreach to draft e-mails to your best carriers.'));
 }
 
