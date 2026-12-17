@@ -45,15 +45,43 @@ function teachRow(e) {
   return h('div', { class: 'cdesk-teach' }, e.learned ? h('span', { class: 'pill alt' }, `Learned (${Math.min(e.learned.count, LEARN_AUTO)} of ${LEARN_AUTO})`) : null, pick, btn);
 }
 
+const opened = new Set();       // which "handled" messages you have open (kept across redraws)
+let shownHandled = 15;
+
+/** Their e-mail and our reply side by side, so you can judge the reading. */
+function emailView(e) {
+  const theirs = e.body || e.fresh || '';
+  const ours = e.suggestText || e.draftText || '';
+  const col = (title, text, none, key) => h('div', { class: 'cdesk-col' }, h('b', null, title), text ? h('pre', { class: 'cdesk-text', 'data-scroll': key }, text) : h('p', { class: 'muted small' }, none));
+  return h('div', { class: 'cdesk-mail', 'data-test': 'cdesk-mail' },
+    col('Their e-mail' + (!e.body && e.fresh ? ' (preview only)' : ''), theirs, 'The text was not saved for this one. Messages handled by the v8 macro include it.', 'in:' + e.id),
+    col(e.status === 'auto' ? 'Reply that was sent' : e.suggestText ? 'Suggested reply' : 'Reply drafted', ours, 'No reply was drafted.', 'out:' + e.id));
+}
+
+const OUTCOME = { auto: 'Sent by itself', drafted: 'Drafted', shadow: 'Drafted (shadow)', ignored: 'No reply needed', review: 'Dealt with' };
+
+function handledItem(e) {
+  const det = h('details', { class: 'cdesk-item', 'data-test': 'cdesk-handled', open: opened.has(e.id) },
+    h('summary', null, h('b', null, e.from), ' ', h('span', { class: 'pill' }, OUTCOME[e.status] || e.status), ' ', e.verdict ? h('span', { class: 'pill ' + (e.verdict === 'ok' ? 'ok' : 'err') }, e.verdict === 'ok' ? 'You: right' : 'You: misread') : null,
+      h('span', { class: 'muted small' }, ' ' + new Date(e.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' · ' + e.subject)),
+    e.reason ? h('div', { class: 'muted small' }, e.reason) : null,
+    emailView(e),
+    h('div', { class: 'toolbar' },
+      h('button', { class: 'btn small', type: 'button', 'data-act': 'handled-ok', onclick: async () => { await actions.markVerdict(e.id, 'ok'); rerender(); } }, 'Got it right'),
+      h('button', { class: 'btn small', type: 'button', 'data-act': 'handled-bad', onclick: async () => { await actions.markVerdict(e.id, 'bad'); rerender(); } }, 'It misread this'),
+      replyOf(e).body ? h('button', { class: 'btn small', type: 'button', onclick: () => copyText(replyOf(e).body) }, 'Copy reply') : null));
+  det.addEventListener('toggle', () => { if (det.open) opened.add(e.id); else opened.delete(e.id); });
+  return det;
+}
+
 function queueItem(e) {
   const rp = replyOf(e);
   return h('div', { class: 'cdesk-item', 'data-test': 'cdesk-item' },
     h('div', null, h('b', null, e.from), ' ', h('span', { class: 'pill' }, (e.intent || 'message').replace(/_/g, ' ')), ' ', e.flag ? h('span', { class: 'pill alt' }, e.flag) : null),
     h('div', { class: 'muted small' }, e.subject),
-    e.fresh ? h('div', { class: 'said' }, e.fresh) : null,
+    emailView(e),
     h('div', { class: 'muted small' }, (e.reason || '') + (e.holdReasons && e.holdReasons.length ? ' Held because: ' + e.holdReasons.join(' ') : '')),
     teachRow(e),
-    rp.body ? h('details', null, h('summary', null, 'Suggested reply'), h('pre', { class: 'mono' }, rp.body.slice(0, 900))) : null,
     h('div', { class: 'toolbar' },
       rp.body && rp.to ? h('button', { class: 'btn small primary', type: 'button', onclick: () => { window.location.href = mailtoUrl({ to: rp.to, subject: rp.subject, body: rp.body }); } }, 'Reply with this') : null,
       rp.body ? h('button', { class: 'btn small', type: 'button', onclick: () => copyText(rp.body) }, 'Copy reply') : null,
@@ -93,6 +121,11 @@ export function render() {
   // 1. exception queue
   root.append(sect('Needs your eyes', queue.length ? 'Everything here is a message Freight Signal chose not to answer by itself. Each has a suggested reply when one makes sense.' : null,
     ...(queue.length ? queue.slice(0, 30).map(queueItem) : [emptyState({ icon: 'check', title: 'Nothing is waiting for you', text: 'Carrier e-mails that need a person will show up here with the carrier\'s words and a ready reply.' })])));
+
+  const handled = state.ledger.filter(e => e && (e.resolved || e.status !== 'review')).sort((a, b) => b.at - a.at);
+  if (handled.length) root.append(sect('Check what it handled', 'Every message it drafted, sent or skipped. Open one to see their e-mail next to the reply, then mark whether it read it right.',
+    ...handled.slice(0, shownHandled).map(handledItem),
+    handled.length > shownHandled ? h('button', { class: 'btn small', type: 'button', 'data-act': 'handled-more', onclick: () => { shownHandled += 15; rerender(); } }, `Show more (${handled.length - shownHandled} older)`) : null));
 
   // 1a. what you taught it (only when something was taught)
   const lessons = cleanLessons(state.settings.replyLessons);

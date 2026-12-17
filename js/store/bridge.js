@@ -23,6 +23,7 @@ export const bridge = {
 };
 
 let handle = null, timer = null, writeTimer = null, lastFingerprint = '', lastConfig = '', lastInqSig = '', lastSig = '', lastOutboxSig = '', lastDoneSig = '', started = false, busy = false;
+let lastMailSig = '';
 const listeners = new Set();
 export const onBridge = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 const notify = () => listeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
@@ -90,6 +91,12 @@ export async function pollNow() {
     const st = await readText(FILES.status);
     bridge.outlook = st ? parseStatus(st.text) : null;
     const inq = await readText(FILES.inquiries);
+    const mails = await readText(FILES.emails);
+    const msig = mails ? mails.size + ':' + mails.modified : '';
+    if (mails && msig !== lastMailSig) {
+      await actions.addLedgerEntries(ledgerFromEventLines(inq ? inq.text : '', mails.text));
+      lastMailSig = msig;
+    }
     if (inq) {
       const sig = inq.size + ':' + inq.modified;
       if (sig !== lastInqSig) {
@@ -97,7 +104,7 @@ export async function pollNow() {
         bridge.eventsSeen = records.length;
         applied = await actions.applyBridgeInquiries(planInquirySync(records, state.inquiries, state.postings));
         lastInqSig = sig;
-        await actions.addLedgerEntries(ledgerFromEventLines(inq.text));
+        await actions.addLedgerEntries(ledgerFromEventLines(inq.text, mails ? mails.text : ''));
       }
     }
     // Which queued drafts has Outlook saved (or failed)? Mark them and shrink the outbox.
@@ -131,7 +138,7 @@ async function adopt(h, { persist }) {
   handle = h; bridge.folderName = h.name || '(folder)';
   bridge.connected = true; bridge.needsPermission = false;
   if (persist) await db.put('handles', { key: 'bridge', handle: h });
-  lastFingerprint = ''; lastConfig = ''; lastInqSig = ''; lastOutboxSig = ''; lastDoneSig = '';
+  lastFingerprint = ''; lastConfig = ''; lastInqSig = ''; lastOutboxSig = ''; lastDoneSig = ''; lastMailSig = '';
   state.hooks.sendToOutlook = sendToOutlook;
   await writeNow(true); await pollNow(); startLoops();
 }

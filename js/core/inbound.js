@@ -121,8 +121,15 @@ export function processIncomingEmail({ mail, postings, inquiries, settings = DEF
     const target = safeNumeric(m.posting.targetRate);
     // A carrier whose FIRST message is "rate?" gets the details and your target, not a request for their rate.
     const askRate = a.intent === 'asks_rate' && target > 0;
-    const ask = askRate ? fillTemplate(tpl.askRate, { target: formatCurrency0(target) }) + CRLF + 'What is your ETA to pickup?' : 'What is your best all-in rate? ETA to pickup?';
-    const draft = mkDraft(m.details + CRLF + CRLF + ask, { display: true, kind: 'Inquiry reply', autoSendSafe: (m.score % 1000) >= 220 && !FIRST_NEEDS_PERSON.includes(a.intent) && !a.tags.extras && !(a.learned && a.learned.count < 3) && !(a.rate && a.rate.weak && a.rate.found && false) });
+    // A carrier who already quoted gets an answer about that rate, never a request for it.
+    const quoted = a.intent === 'rate' && a.rate && a.rate.found;
+    const first = quoted ? planCarrierReply({ analysis: a, target, settings, state: { stage: 'INQUIRY_REPLY_SENT', ladderStage: '', ourRate: 0, carrierRate: 0, events: 0 } }) : null;
+    const laddered = !!first && (first.kind === 'ladder' || first.kind === 'agreed');
+    // The quoted history shows we already asked: this is a follow-up to a message sent by hand, so do not send the first message again.
+    const answeringUs = /^\s*re\s*:/i.test(mail.subject || '') && /ETA to pickup\?/i.test(mail.body || '');
+    if (answeringUs && !quoted) return { action: 'flag-manual', intent: a.intent, reason: 'This answers a message you already sent, so the first message was not drafted again.', analysis: a };
+    const ask = laddered ? first.text : quoted ? 'What is your ETA to pickup?' : askRate ? fillTemplate(tpl.askRate, { target: formatCurrency0(target) }) + CRLF + 'What is your ETA to pickup?' : 'What is your best all-in rate? ETA to pickup?';
+    const draft = mkDraft(m.details + CRLF + CRLF + ask, { display: true, kind: 'Inquiry reply', autoSendSafe: (!quoted || (laddered && !!first.autoSendSafe)) && (m.score % 1000) >= 220 && !FIRST_NEEDS_PERSON.includes(a.intent) && !a.tags.extras && !(a.learned && a.learned.count < 3) && !(a.rate && a.rate.weak && a.rate.found && false) });
     const count = safeNumeric(m.posting.inquiryCount) + 1;
     return {
       action: 'inquiry-reply', intent: a.intent, autoSendSafe: draft.autoSendSafe, laneScore: m.score % 1000, planKind: 'inquiry', analysis: a, replyText: ask,
@@ -134,9 +141,9 @@ export function processIncomingEmail({ mail, postings, inquiries, settings = DEF
         conversationId: convId, dateCounted: now.toISOString(), senderEmail: mail.from, subject: mail.subject || '',
         postingId: m.posting.id, postingRow: m.index + 2,
         originCity: m.posting.originCity, originState: m.posting.originState, destCity: m.posting.destCity, destState: m.posting.destState,
-        countAfterInquiry: count, targetRate: target, status: 'INQUIRY', stage: 'INQUIRY_REPLY_SENT',
-        rateResponseSent: 'NO', lastCarrierRate: '', lastAction: askRate ? 'Inquiry reply draft created (asked for the rate: answered with the target)' : 'Inquiry reply draft created', eventCount: 1, approved: 'No', dateAdded: '',
-        intent: a.intent, ladderStage: askRate ? 'target' : '', ourRate: askRate ? target : '',
+        countAfterInquiry: count, targetRate: target, status: 'INQUIRY', stage: laddered && first.stageNext ? first.stageNext : 'INQUIRY_REPLY_SENT',
+        rateResponseSent: laddered ? 'YES' : 'NO', lastCarrierRate: quoted ? a.rate.rate : '', lastAction: askRate ? 'Inquiry reply draft created (asked for the rate: answered with the target)' : 'Inquiry reply draft created', eventCount: 1, approved: 'No', dateAdded: '',
+        intent: a.intent, ladderStage: laddered ? first.ladderNext || '' : askRate ? 'target' : '', ourRate: laddered ? first.ourRateNext || '' : askRate ? target : '',
       },
     };
   }

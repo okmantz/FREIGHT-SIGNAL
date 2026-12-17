@@ -11,7 +11,7 @@ import { tableToRecords } from '../importer.js';
 import { storedWhere } from '../../store/cloud.js';
 import { createTableSort } from '../tablesort.js';
 import { telHref, mailHref, fmcsaUrl } from '../../core/resources.js';
-import { avatar, avatarWithStar, primaryBadge, marked, chips, statusPill, whenCell, segmented, searchBox, moreMenu, filterSelect, expandRows, groupRow, groupBy, detailCard, contactStack, countLine, DAY, relDate } from '../directory.js';
+import { avatar, avatarWithStar, primaryBadge, marked, chips, statusPill, whenCell, segmented, searchBox, moreMenu, filterSelect, expandRows, groupRow, groupBy, detailCard, contactStack, countLine, DAY, relDate, shortDate } from '../directory.js';
 import { searchRecords, parseQuery, carrierSpec } from '../../core/search.js';
 import { openPublish } from './trucks.js';
 import * as net from '../../store/net.js';
@@ -95,6 +95,18 @@ function searchHint(found) {
   return h('span', { class: 'dir-hint' }, relevance && !sorter.state ? [h('b', null, 'Best match first.'), ' Click a column header to sort instead.'] : relevance ? [h('b', null, 'Best match first.')] : h('button', { class: 'linkbtn', type: 'button', onclick: () => { relevance = true; rerender(); } }, 'Sort by best match'));
 }
 
+/** Cover Log entries that belong to this carrier: same record, e-mail or MC number, else the same name. */
+function coversBy(c) {
+  const em = String(c.email || '').trim().toLowerCase(), md = String(c.mc || '').replace(/\D/g, ''), nm = String(c.carrierName || '').trim().toLowerCase();
+  return state.coverLog.filter((x) => {
+    const k = x.carrier || {}; if (x.outcome !== 'Covered') return false;
+    if (k.id && k.id === c.id) return true;
+    if (em && k.email === em) return true;
+    if (md && String(k.mc || '').replace(/\D/g, '') === md) return true;
+    return !k.email && !k.mc && !!nm && String(k.name || '').trim().toLowerCase() === nm;
+  });
+}
+
 function row(c, terms = []) {
   const { o, d } = laneText(c); const mc = String(c.mc || '').trim(); const star = stars.get(c.id);
   const cells = [
@@ -110,8 +122,9 @@ function row(c, terms = []) {
       h('button', { class: 'btn small primary', type: 'button', 'data-act': 'truck', title: 'Draft "Do you have any trucks available?" to this carrier', disabled: !String(c.email || '').trim(), onclick: () => truckCheck([c]) }, 'Truck?'),
       h('button', { class: 'btn small', type: 'button', 'aria-label': 'Edit carrier', title: 'Edit', onclick: () => edit(c) }, icon('edit', 14)))),
   ];
+  const covers = coversBy(c);
   const detail = detailCard({
-    fields: [['Verified by e-mail', c.verified === 'email' ? 'Booked ' + (c.bookedCount || 1) + ' load' + (Number(c.bookedCount) === 1 ? '' : 's') + (c.lastBookedAt ? ', last ' + relDate(c.lastBookedAt) : '') + (c.lastBookedRate ? ' at $' + Number(c.lastBookedRate).toLocaleString('en-US') : '') + ' (' + c.historyConfidence + '% evidence)' : ''], ['Dispatch phone (from e-mail)', c.dispatchPhone], ['Last driver', [c.driverName, c.driverPhone].filter(Boolean).join(' ')], ['Lanes it ran', Array.isArray(c.ranLanes) ? c.ranLanes.map(l => (l.originCity + ', ' + l.originState + ' to ' + l.destCity + ', ' + l.destState) + (l.count > 1 ? ' x' + l.count : '')).join('; ') : ''], ['Also e-mails from', Array.isArray(c.altEmails) ? c.altEmails.join(', ') : ''], ['Primary for', star ? h('span', null, h('span', { class: 'pstar inline ' + star.level }, icon('star', 9)), (star.level === 'backup' ? 'Backup: ' : 'Primary: ') + star.lanes.join('; ')) : '', true], ['Last call', c.lastCallResult ? c.lastCallResult + (c.lastCallAt ? ', ' + relDate(c.lastCallAt) : '') : ''], ['Preferred pickup', c.preferredPickupDates], ['Usual rate', c.rate], ['Last covered', c.lastCovered ? relDate(c.lastCovered) + ' (' + c.lastCovered + ')' : ''], ['Response rate', c.responseRate], ['Covers', c.coverCount], ['All equipment', eqTokens(c).join(', ')]],
+    fields: [['Loads they covered', covers.length ? h('ul', { class: 'cover-hist', 'data-test': 'cover-history' }, covers.slice(0, 25).map(x => { const l = x.covered || x.lane || {}; return h('li', null, `${shortDate(x.closedAt)} · ${l.originCity}, ${l.originState} to ${l.destCity}, ${l.destState}` + (x.rate ? ' · $' + Number(x.rate).toLocaleString('en-US') : '') + (x.broker ? ' · ' + x.broker : '') + (x.note ? ' · ' + x.note : '')); })) : '', true], ['Verified by e-mail', c.verified === 'email' ? 'Booked ' + (c.bookedCount || 1) + ' load' + (Number(c.bookedCount) === 1 ? '' : 's') + (c.lastBookedAt ? ', last ' + relDate(c.lastBookedAt) : '') + (c.lastBookedRate ? ' at $' + Number(c.lastBookedRate).toLocaleString('en-US') : '') + ' (' + c.historyConfidence + '% evidence)' : ''], ['Dispatch phone (from e-mail)', c.dispatchPhone], ['Last driver', [c.driverName, c.driverPhone].filter(Boolean).join(' ')], ['Lanes it ran', Array.isArray(c.ranLanes) ? c.ranLanes.map(l => (l.originCity + ', ' + l.originState + ' to ' + l.destCity + ', ' + l.destState) + (l.count > 1 ? ' x' + l.count : '')).join('; ') : ''], ['Also e-mails from', Array.isArray(c.altEmails) ? c.altEmails.join(', ') : ''], ['Primary for', star ? h('span', null, h('span', { class: 'pstar inline ' + star.level }, icon('star', 9)), (star.level === 'backup' ? 'Backup: ' : 'Primary: ') + star.lanes.join('; ')) : '', true], ['Last call', c.lastCallResult ? c.lastCallResult + (c.lastCallAt ? ', ' + relDate(c.lastCallAt) : '') : ''], ['Preferred pickup', c.preferredPickupDates], ['Usual rate', c.rate], ['Last covered', c.lastCovered ? relDate(c.lastCovered) + ' (' + c.lastCovered + ')' : ''], ['Response rate', c.responseRate], ['Covers', c.coverCount], ['All equipment', eqTokens(c).join(', ')]],
     notes: c.notes,
     actions: [
       net.joined() ? h('button', { class: 'btn small', type: 'button', 'data-act': 'share-truck-row', title: "Share this carrier's truck with the team", onclick: () => openPublish({ carrierName: c.carrierName, mc: c.mc, email: c.email, phone: c.phone, oCity: c.originCity, oState: c.originState, dCity: c.destCity, dState: c.destState, destOpen: !(c.destCity || c.destState), equip: /reef/i.test(c.equipment || '') ? 'R' : /flat/i.test(c.equipment || '') ? 'F' : 'V' }) }, icon('truck', 14), 'Share with team') : null,

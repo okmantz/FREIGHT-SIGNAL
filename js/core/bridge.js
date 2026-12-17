@@ -24,6 +24,7 @@ export const FILES = {
   status: 'freight-signal-outlook-status.txt',
   outbox: 'freight-signal-outbox.tsv',            // app -> Outlook: drafts to create in the Outlook Drafts folder
   draftsDone: 'freight-signal-drafts-done.tsv',    // Outlook -> app: which of those drafts were created (or failed)
+  emails: 'freight-signal-emails.tsv',             // Outlook -> app (v8): the e-mail text and the reply, for Cover Desk
 };
 export const POSTING_COLS = ['PostingId', 'Row', 'GroupId', 'Variant', 'OriginCity', 'OriginState', 'OriginZip', 'DestCity', 'DestState', 'DestZip',
   'Equipment', 'PickupDate', 'Weight', 'DatRate', 'TargetRate', 'Priority', 'Status', 'Outreach', 'InquiryCount', 'Details', 'Notes', 'Broker', 'Contact', 'TargetConfirmed'];
@@ -119,8 +120,34 @@ export function foldInquiryEvents(text) {
  * EVERY line of the event log (not folded) as processing-ledger entries, so what the Outlook macro did while the app was closed is visible
  * in the Cover Desk: which replies it sent by itself, which it only drafted, and which it held for you (with its reasons).
  */
-export function ledgerFromEventLines(text) {
+const EMAIL_COLS = ['ConversationId', 'Timestamp', 'SenderEmail', 'Subject', 'Mode', 'Why', 'Intent', 'Standalone', 'Body', 'Reply'];
+
+/** v8 macro: one line per judged e-mail. "Standalone" lines (ignored / not matched / failed) have no line in the event log. */
+export function parseEmailLines(text) {
   const out = [];
+  for (const ln of String(text ?? '').split(/\r?\n/)) {
+    if (!ln || ln.startsWith('ConversationId') || ln.startsWith('#')) continue;
+    const c = ln.split('\t'); if (c.length < EMAIL_COLS.length || !c[0].trim()) continue;   // a half-written line is read next time
+    out.push(Object.fromEntries(EMAIL_COLS.map((k, i) => [k, decodeField(c[i] ?? '')])));
+  }
+  return out;
+}
+
+export function ledgerFromEventLines(text, emailsText = '') {
+  const out = [];
+  const emails = parseEmailLines(emailsText);
+  const keyOf = (r) => r.ConversationId + '|' + r.Timestamp;
+  const textFor = new Map(emails.filter(m => m.Standalone !== '1').map(m => [keyOf(m), m]));
+  for (const m of emails) {
+    if (m.Standalone !== '1') continue;
+    const status = m.Mode === 'ignored' ? 'ignored' : 'review';
+    out.push({
+      id: 'em:' + keyOf(m) + '|' + m.SenderEmail, at: Date.parse(toIso(m.Timestamp)) || Date.now(), from: m.SenderEmail, subject: m.Subject, convId: m.ConversationId, inquiryId: '',
+      intent: m.Intent || '', action: m.Why, kind: '', flag: m.Mode === 'failed' ? 'DRAFT FAILED' : '', reason: m.Why, fresh: '', body: m.Body, rate: 0, rateConfidence: '',
+      draftText: '', suggestText: '', draftTo: m.SenderEmail, draftSubject: 'RE: ' + m.Subject, status, would: false,
+      holdReasons: [], verdict: '', resolved: status !== 'review', truckLead: false, mc: '', fromOutlook: true,
+    });
+  }
   for (const ln of String(text ?? '').split(/\r?\n/)) {
     if (!ln || ln.startsWith('ConversationId') || ln.startsWith('#')) continue;
     const c = ln.split('\t'); if (c.length < INQUIRY_COLS.length || !c[0].trim()) continue;
@@ -130,7 +157,7 @@ export function ledgerFromEventLines(text) {
     out.push({
       id: 'ev:' + r.ConversationId + '|' + r.Timestamp, at: Date.parse(toIso(r.Timestamp)) || Date.now(), from: r.SenderEmail, subject: r.Subject, convId: r.ConversationId, inquiryId: '',
       intent: r.Intent || '', action: r.Action, kind: '', flag: r.Flag, reason: r.Action, fresh: r.Fresh || '', rate: num(r.CarrierRate) || 0, rateConfidence: '',
-      draftText: r.Reply || '', suggestText: '', draftTo: r.SenderEmail, draftSubject: 'RE: ' + r.Subject, status, would: status === 'shadow' || status === 'auto',
+      body: textFor.get(keyOf(r))?.Body || '', draftText: textFor.get(keyOf(r))?.Reply || r.Reply || '', suggestText: '', draftTo: r.SenderEmail, draftSubject: 'RE: ' + r.Subject, status, would: status === 'shadow' || status === 'auto',
       holdReasons: r.Why ? String(r.Why).split(' | ') : [], verdict: '', resolved: status !== 'review', truckLead: false, mc: '', fromOutlook: true,
     });
   }

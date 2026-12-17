@@ -1236,7 +1236,12 @@ header.top #appearbtn { display: none; }       /* the profile chip next to it op
 .covwin .panel { margin-bottom: 10px; }
 .cdesk-item { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; background: var(--panel); }
 .cdesk-item .said { margin: 6px 0; padding: 8px 10px; border-left: 3px solid rgba(var(--accent-rgb), .5); background: var(--panel2); border-radius: 6px; white-space: pre-wrap; }
+.cdesk-mail { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; margin: 8px 0; }
+.cdesk-col { min-width: 0; }
+.cdesk-text { margin: 4px 0 0; padding: 8px 10px; max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; }
+details.cdesk-item > summary { cursor: pointer; overflow-wrap: anywhere; }
 .cdesk-meter { height: 8px; border-radius: 999px; background: var(--panel2); overflow: hidden; margin: 6px 0; }
+.cover-hist { margin: 0; padding-left: 16px; max-height: 190px; overflow: auto; }
 .cdesk-meter > i { display: block; height: 100%; background: var(--accent); }
 .cell.wide { width: 100%; }
 .numsm { width: 90px; }

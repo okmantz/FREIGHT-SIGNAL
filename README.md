@@ -25,7 +25,7 @@ A local-first browser application that replaces the Excel (ThisWorkbook VBA) + O
 2. On the load card: type one **Target rate** (it is posted on DAT and judges carrier replies). **Check market rate (RateView)** opens the lane in DAT RateView; type the average it shows into *DAT avg*.
 3. Press **Download DAT CSV** (or **Download all** at the top) and upload the file in DAT's bulk posting tool. The file is DAT's bulk-upload template exactly (24 columns, LF, no BOM).
 4. **Carrier outreach** drafts e-mails to the best-matched carriers. *Find trucks*, *More* and *More options* hold everything else (call list, truck check, reshuffle, priority, broker, reply note, lane scan).
-5. **Outlook:** System → *Outlook connection* → choose your `Documents\FreightSignal` folder, then paste `outlook/Outlook_v7_ThisOutlookSession.txt` into Outlook, then run `FS_SelfTest`. See `docs/OUTLOOK-BRIDGE.md`.
+5. **Outlook:** System → *Outlook connection* → choose your `Documents\FreightSignal` folder, then paste `outlook/Outlook_v8_ThisOutlookSession.txt` into Outlook, then run `FS_SelfTest`. See `docs/OUTLOOK-BRIDGE.md`.
 5. **Inquiry Log** → *Process carrier e-mail* (paste a carrier reply → logged + draft reply), approve carriers into the **Carrier Database**.
 6. Status = **Covered** removes the whole load group and bumps the covers counters.
 

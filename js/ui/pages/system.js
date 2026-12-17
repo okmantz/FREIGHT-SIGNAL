@@ -16,7 +16,7 @@ import { weekRangeText } from '../../core/coverlog.js';
 
 let est = null;
 const rerender = () => import('../../main.js').then(m => m.render());
-const MACRO_FILE = 'outlook/Outlook_v6_ThisOutlookSession.txt';
+const MACRO_FILE = 'outlook/Outlook_v8_ThisOutlookSession.txt';
 
 async function importZip() {
   const f = await pickFile('.csv');
@@ -70,10 +70,10 @@ const kbd = (t) => h('kbd', null, t);
 function outlookGuide() {
   const run = async (fn, okMsg) => { try { await fn(); if (okMsg) toast(okMsg, 'ok'); } catch (e) { if (e && e.name === 'AbortError') return; toast(String(e.message || e), 'err', 8000); } rerender(); };
   const on = bridge.connected, olOn = on && outlookConnected();
-  const v5 = olOn && /v[56]/i.test(String(bridge.outlook && bridge.outlook.macroVersion || ''));
+  const v5 = olOn && /v([5-9]|\d\d)/i.test(String(bridge.outlook && bridge.outlook.macroVersion || ''));
   const macroBtns = h('div', { class: 'toolbar' },
     h('button', { class: 'btn primary', type: 'button', 'data-act': 'macro-copy', onclick: async () => { try { await copyText(await macroText(), 'Macro copied. Now paste it into Outlook (step 5).'); } catch (e) { toast(e.message, 'err', 8000); } } }, icon('copy', 15), 'Copy the macro'),
-    h('button', { class: 'btn', type: 'button', 'data-act': 'macro-download', onclick: async () => { try { download('Outlook_v6_ThisOutlookSession.txt', await macroText(), 'text/plain;charset=utf-8'); } catch (e) { toast(e.message, 'err', 8000); } } }, icon('download', 15), 'Download as a .txt file'));
+    h('button', { class: 'btn', type: 'button', 'data-act': 'macro-download', onclick: async () => { try { download('Outlook_v8_ThisOutlookSession.txt', await macroText(), 'text/plain;charset=utf-8'); } catch (e) { toast(e.message, 'err', 8000); } } }, icon('download', 15), 'Download as a .txt file'));
   const steps = h('ol', { class: 'gsteps' },
     step(1, on, 'Make a folder for the two programs to share', h('p', null, 'In File Explorer open ', h('b', null, 'Documents'), ', right-click an empty spot, choose ', h('b', null, 'New → Folder'), ' and name it ', h('b', null, 'FreightSignal'), '. This one folder is the only thing the browser and Outlook share.'),
       h('div', { class: 'toolbar' }, h('button', { class: 'btn small', type: 'button', onclick: () => copyText('FreightSignal', 'Folder name copied.') }, 'Copy the name'))),
@@ -120,8 +120,8 @@ function outlookGuide() {
     olOn ? `Outlook connected — last heard ${fmtDate(ol.lastSeen)}, read ${ol.postingsRead} posting(s)${ol.macroVersion ? ', macro ' + ol.macroVersion : ''}${ol.lastEvent ? ', last action: ' + ol.lastEvent : ''}` :
       on ? (ol && ol.lastSeen ? `Outlook last heard ${fmtDate(ol.lastSeen)} (more than a day ago - restart Outlook or run FS_Ping)` : 'Waiting for Outlook — follow steps 3 to 7 below') : 'Outlook status unknown until a folder is connected'));
   // v12: v4 / v5 read every number in the whole e-mail (including your own quoted load text); only v6 reads just the carrier's own words
-  const oldMacro = olOn && /^v?[0-5]$/i.test(String(ol && ol.macroVersion || 'v4').trim());
-  if (oldMacro) state_rows.push(h('div', { class: 'banner err', 'data-macro-old': '' }, h('b', null, `Outlook is running the older macro (${ol.macroVersion || 'v4'}). `), 'It reads every number in the whole e-mail, including your own quoted load text, so it can log a rate nobody quoted (a mileage, an ID, a phone extension). Update to v6, which reads only what the carrier typed: press "Copy the macro" in step 4, paste it over the old one in Outlook (Alt+F11 → ThisOutlookSession) and restart Outlook. Until then the board double-checks every rate it logs and will not call an unverified one "ready to book".'));
+  const oldMacro = olOn && /^v?[0-7]$/i.test(String(ol && ol.macroVersion || 'v4').trim());
+  if (oldMacro) state_rows.push(h('div', { class: 'banner err', 'data-macro-old': '' }, h('b', null, `Outlook is running the older macro (${ol.macroVersion || 'v4'}). `), 'Update to v8: it stops missing e-mails, no longer re-sends your first message to a carrier you already answered, and saves the e-mail text for Cover Desk. Press "Copy the macro" in step 4, paste it over the old one in Outlook (Alt+F11 → ThisOutlookSession) and restart Outlook.'));
   if (on) state_rows.push(h('dl', { class: 'kv' },
     h('dt', null, 'Postings shared with Outlook'), h('dd', null, `${bridge.postingsWritten}` + (bridge.lastWrite ? ` (written ${fmtDate(bridge.lastWrite)})` : '')),
     h('dt', null, 'Carrier conversations from Outlook'), h('dd', null, String(bridge.eventsSeen || 0)),

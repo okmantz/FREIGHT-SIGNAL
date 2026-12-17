@@ -92,7 +92,7 @@ export function coverModal(box, preset = {}) {
           coveredId: postingSel.value, rate: safeNumeric(rate.value) || '', note: note.value.trim(), addCarrier: addNew.checked, markPrimary: makePrimary.checked,
           carrier: { name: name.value.trim(), email: email.value.trim(), mc: mc.value.trim(), phone: phone.value.trim() },
         });
-        if (e) toast(`Covered and logged${e.rate ? ' at ' + money(e.rate) : ''}${makePrimary.checked && (email.value.trim() || name.value.trim()) ? '. ' + (name.value.trim() || email.value.trim()) + ' is now a primary for this lane' : ''}.`, 'ok');
+        if (e) toast(`Covered and saved to the Cover Log${e.rate ? ' at ' + money(e.rate) : ''}${makePrimary.checked && (email.value.trim() || name.value.trim()) ? '. ' + (name.value.trim() || email.value.trim()) + ' is now a primary for this lane' : ''}.`, 'ok');
       } },
     ],
   });

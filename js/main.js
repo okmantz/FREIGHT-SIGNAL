@@ -184,6 +184,31 @@ let renderQueued = false;
 /** Store changes go through here: every change made in the same moment shares one draw. */
 const scheduleRender = () => { if (renderQueued) return; renderQueued = true; queueMicrotask(() => { renderQueued = false; render(); }); };
 
+/** A redraw rebuilds the page, so remember every scrolled box (tables scroll inside their own frame) and put it back. */
+const scrollKey = (el) => el.getAttribute('data-scroll') || el.tagName + '.' + el.className;
+function saveScroll() {
+  const seen = new Map(), saved = [];
+  for (const el of view.querySelectorAll('*')) {
+    if (!el.scrollTop && !el.scrollLeft && !el.hasAttribute('data-scroll') && !el.classList.contains('dirwrap') && !el.classList.contains('tablewrap')) continue;
+    const k = scrollKey(el), i = seen.get(k) || 0; seen.set(k, i + 1);
+    if (el.scrollTop || el.scrollLeft) saved.push([k, i, el.scrollTop, el.scrollLeft]);
+  }
+  return saved;
+}
+function restoreScroll(saved) {
+  if (!saved.length) return;
+  const by = new Map();
+  for (const el of view.querySelectorAll('*')) { const k = scrollKey(el); (by.get(k) || by.set(k, []).get(k)).push(el); }
+  for (const [k, i, top, left] of saved) { const el = (by.get(k) || [])[i]; if (el) { el.scrollTop = top; el.scrollLeft = left; } }
+}
+/** Is text highlighted on the page? A redraw would wipe the highlight before you can copy it. */
+const selectingText = () => { const s = window.getSelection(); return !!s && !s.isCollapsed && !!s.anchorNode && view.contains(s.anchorNode) && !!String(s).trim(); };
+let selectionWait = false;
+document.addEventListener('selectionchange', () => {
+  if (!selectionWait || selectingText()) return;
+  selectionWait = false; setTimeout(() => render(), 400);       // after the click that cleared the highlight has landed
+});
+
 async function renderNow() {
   const t = tabFromHash();
   const changed = !current || current.id !== t.id;
@@ -193,18 +218,24 @@ async function renderNow() {
   // Never wipe the page while the user is mid-typing (a cell with uncommitted text). Re-render as soon as they leave it.
   if (!changed && a && view.contains(a) && isTextual(a) && a.dataset.dirty) { renderPending = true; return; }
   renderPending = false;
-  const scroll = view.scrollTop;
+  if (!changed && selectingText()) { selectionWait = true; return; }
+  selectionWait = false;
   // Remember which control had focus so the re-render does not kick the user out of the cell they just edited.
   const fk = !changed && a && view.contains(a) ? a.getAttribute('data-fk') : null;
   const sel = fk && isTextual(a) ? (() => { try { return [a.selectionStart, a.selectionEnd]; } catch { return null; } })() : null;
-  clear(view);
   if (changed) {
+    clear(view);
     document.getElementById('app').classList.remove('nav-open');
     view.classList.add('route-enter'); setTimeout(() => view.classList.remove('route-enter'), 520);
   }
-  try { view.appendChild(await t.page.render()); }
-  catch (e) { console.error(e); view.appendChild(h('div', { class: 'banner err' }, 'This page failed to render: ' + (e.message || e))); }
-  if (!changed) view.scrollTop = scroll;
+  // Build the new page first, then swap it in, so the old one never collapses to nothing (which threw the scroll to the top).
+  let next;
+  try { next = await t.page.render(); }
+  catch (e) { console.error(e); next = h('div', { class: 'banner err' }, 'This page failed to render: ' + (e.message || e)); }
+  const scroll = changed ? 0 : view.scrollTop, inner = changed ? [] : saveScroll();
+  clear(view);
+  view.appendChild(next);
+  if (!changed) { view.scrollTop = scroll; restoreScroll(inner); }
   if (t.page.afterRender) { try { t.page.afterRender(changed); } catch (e) { console.error(e); } }
   if (fk) {
     const el = [...view.querySelectorAll('[data-fk]')].find(x => x.getAttribute('data-fk') === fk);

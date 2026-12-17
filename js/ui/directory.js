@@ -123,7 +123,7 @@ export function expandRows(rows, open, colspan) {
     const main = h('tr', { class: 'dir-row ' + (r.cls || '') + (isOpen ? ' open' : ''), 'aria-expanded': String(isOpen), 'data-id': r.id, tabindex: '0' }, r.cells);
     const det = h('tr', { class: 'dir-detail', hidden: !isOpen }, h('td', { colspan }, r.detail));
     const toggle = () => { const now = det.hidden; det.hidden = !now; main.classList.toggle('open', now); main.setAttribute('aria-expanded', String(now)); if (now) open.add(r.id); else open.delete(r.id); };
-    main.addEventListener('click', (e) => { if (e.target.closest('a, button, input, select, textarea, details, label')) return; toggle(); });
+    main.addEventListener('click', (e) => { if (e.target.closest('a, button, input, select, textarea, details, label')) return; if (String(window.getSelection() || '').trim()) return; toggle(); });
     main.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === main) { e.preventDefault(); toggle(); } });
     out.push(main, det);
   }

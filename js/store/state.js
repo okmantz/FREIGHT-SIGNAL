@@ -437,7 +437,10 @@ export const actions = {
     let dbCarrier = null;
     if (outcome === 'Covered') {
       const em = String(carrier.email || '').trim().toLowerCase();
+      const md = String(carrier.mc || '').replace(/\D/g, ''), nm = String(carrier.name || '').trim().toLowerCase();
       dbCarrier = state.carriers.find(c => (carrier.id && c.id === carrier.id) || (em && String(c.email || '').trim().toLowerCase() === em)) || null;
+      // no e-mail given: credit the carrier with the same MC number, else the same name
+      if (!dbCarrier && !em) dbCarrier = state.carriers.find(c => md && String(c.mc || '').replace(/\D/g, '') === md) || state.carriers.find(c => nm && String(c.carrierName || '').trim().toLowerCase() === nm) || null;
       if (dbCarrier) carrier = { id: dbCarrier.id, name: carrier.name || dbCarrier.carrierName, email: carrier.email || dbCarrier.email, mc: carrier.mc || dbCarrier.mc, phone: carrier.phone || dbCarrier.phone };
     }
     const entry = buildCoverEntry({
@@ -468,7 +471,7 @@ export const actions = {
     for (const a of assignHits) { const i = state.assignments.findIndex(x => x.id === a.id); if (i >= 0) state.assignments[i] = a; await guard(() => db.put('assignments', a)); }
     state.coverLog.unshift(entry);
     // 2) the carrier's own record learns from it
-    if (outcome === 'Covered' && (dbCarrier || (opts.addCarrier && carrier.email))) {
+    if (outcome === 'Covered' && (dbCarrier || (opts.addCarrier && (carrier.email || carrier.name || carrier.mc)))) {
       const c = dbCarrier || { id: uid(), ...Object.fromEntries(CARRIER_KEYS.map(k => [k, ''])), carrierName: carrier.name || '', email: carrier.email, mc: carrier.mc || '', phone: carrier.phone || '', status: 'Active' };
       c.coverCount = String((safeNumeric(c.coverCount) || 0) + 1);
       c.lastCovered = entry.closedAt;
@@ -891,10 +894,17 @@ export const actions = {
   async forgetLesson(sig) { await actions.saveSettings({ replyLessons: forgetLesson(state.settings.replyLessons, sig) }); },
   /** Entries that Outlook wrote while the app was closed (never overwrites one already known: your verdicts and Done marks stay). */
   async addLedgerEntries(list) {
-    const have = new Set(state.ledger.map(e => e.id)); const fresh = list.filter(e => !have.has(e.id));
-    if (!fresh.length) return 0;
+    const have = new Map(state.ledger.map(e => [e.id, e])); const fresh = list.filter(e => !have.has(e.id));
+    // an entry we already have may gain the e-mail text a moment later (the two Outlook files are read separately)
+    const filled = [];
+    for (const n of list) { const old = have.get(n.id); if (old && !old.body && n.body) { old.body = n.body; if (n.draftText) old.draftText = n.draftText; filled.push(old); } }
+    if (!fresh.length && !filled.length) return 0;
     state.ledger.unshift(...fresh); state.ledger.sort((a, b) => b.at - a.at); if (state.ledger.length > 3000) state.ledger.length = 3000;
-    await guard(() => db.putMany('ledger', fresh)); emit(); return fresh.length;
+    // full e-mail text is kept for the newest 500 only, so the database and cloud copy stay small
+    const trimmed = [];
+    state.ledger.slice(500).forEach(e => { if (e.body) { e.body = ''; trimmed.push(e); } });
+    const keep = new Set(state.ledger);
+    await guard(() => db.putMany('ledger', [...fresh, ...filled, ...trimmed].filter(e => keep.has(e)))); emit(); return fresh.length;
   },
   async clearLedger() { state.ledger = []; await guard(() => db.clear('ledger')); emit(); },
 

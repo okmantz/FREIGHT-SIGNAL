@@ -17,7 +17,7 @@ All files are ASCII, tab separated. Tabs/newlines inside a field are written as 
 ## Setup (once)
 1. Create `Documents\FreightSignal`.
 2. Freight Signal → **System → Outlook connection → Choose Outlook folder…** → pick that folder → Allow.
-3. Outlook → `Alt+F11` → *ThisOutlookSession* → paste `outlook/Outlook_v6_ThisOutlookSession.txt` → save → restart Outlook. (If your Documents folder is redirected or the folder lives elsewhere, set `FOLDER_OVERRIDE` at the top of the macro.)
+3. Outlook → `Alt+F11` → *ThisOutlookSession* → paste `outlook/Outlook_v8_ThisOutlookSession.txt` → save → restart Outlook. (If your Documents folder is redirected or the folder lives elsewhere, set `FOLDER_OVERRIDE` at the top of the macro.)
 4. `Alt+F8` → run **FS_Diagnostics**. It lists each file it found, the postings it read, the rate rules and the blocklist size.
 
 Macro commands: `FS_Ping`, `FS_Diagnostics`, `FS_Reload`, `ProcessUnreadNow` (handle e-mail that arrived while Outlook was closed).
@@ -54,6 +54,14 @@ The macro could not be executed in a real Outlook while building this. The file 
 **Inquiry log:** four more columns after `Sent`: `Mode` (`auto` | `draft` | `shadow` | `review` | `ignored`), `Why` (the reasons a reply was held, joined by ` | `), `Fresh` (what the carrier typed), `Reply` (the reply text). The app imports them into Cover Desk → Needs you.
 **Postings:** one more column, `TargetConfirmed` (`suggested` = the target was auto-suggested, never used for an automatic reply).
 **Config keys read:** `sendMode` (`off|shadow|routine|full`; old `autoSendInbound=1` means `full`), `sendMaxPerConversation`, `sendMaxPerDay`, `sendDelayMinutes`, `sendMinLaneScore`, `sendWorkHoursOnly/Start/End`, `sendMaxChars`, `sendDuplicateMinutes`, `maxAutoSendsPerHour`, and the wording keys `tplDetails, tplPushback, tplWantsCall, tplConfirmRate, tplHolding, tplOtherLoads, tplGeneric`. The reading rules (`rule` lines) now also include the v16 rules (noise stripping, weak rates, ack/ooo, details, other loads, MC/DOT, redirect); if any are missing the macro drafts nothing and flags the e-mail.
-**Commands:** `FS_SelfTest` (runs the 137-case audited corpus; regenerate with `node scripts/gen-selftest.mjs --inject outlook/Outlook_v7_ThisOutlookSession.txt`), `FS_PauseSending`, `FS_ResumeSending`, plus the v6 commands.
+**Commands:** `FS_SelfTest` (runs the 137-case audited corpus; regenerate with `node scripts/gen-selftest.mjs --inject outlook/Outlook_v8_ThisOutlookSession.txt`), `FS_PauseSending`, `FS_ResumeSending`, plus the v6 commands.
 **Sending:** a reply is sent only when the mode is *routine* or *full* AND every gate in `js/core/sendpolicy.js` passes (the macro mirrors them: `DecideSend`). It is delivered with `DeferredDeliveryTime` (default 3 minutes) so you can delete it from the Outbox to cancel; this needs Outlook running (or Exchange cached mode) at the delivery time. Messages that need a person never send: they are flagged, and a suggested reply is saved in Drafts.
 **Not verified:** like v6, not executed in a real Outlook. First run `FS_Ping`, then `FS_SelfTest`; keep *Drafts only* / *Shadow* until it passes and the app's readiness meter (Cover Desk) reaches ≥98% agreement over ≥30 judged replies.
+
+## v8 macro
+`outlook/Outlook_v8_ThisOutlookSession.txt` replaces v6 / v7 (same install: Alt+F11 → ThisOutlookSession → paste → save → restart Outlook).
+- Picks up new mail through `NewMailEx`, `ItemAdd` and a catch-up sweep of unread mail from the last 2 hours; a failed draft is retried up to 3 times.
+- A reply to a message you sent by hand (found in Sent Items, last 14 days) is handled as a follow-up, not a new inquiry.
+- A first e-mail that already quotes a rate is answered about that rate.
+- Writes `freight-signal-emails.tsv` (e-mail text + reply) for Cover Desk. It stays in your FreightSignal folder; the app keeps the text of the newest 500 messages.
+- Not tested in a live Outlook: run it in Draft or Shadow mode first.
