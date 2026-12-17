@@ -53,3 +53,7 @@ npm run build && npm run test:single   # single-file build from file://
 
 * `data/uszips.csv` — the ZIP Map supplied by the owner (33,782 rows; looks like a SimpleMaps export — **confirm its license permits redistribution in a repo / Pages site before making the repo public**).
 * `data/sample/` and `tests/fixtures/` — synthetic, clearly fictional. No customer, carrier or load data is included. Blocklists ship **empty**; enter them in *System* (stored only in the browser).
+
+## Voice control from JARVIS
+
+`js/ui/jarvisbridge.js` lets [JARVIS](https://github.com/okmantz/JARVIS) post, find, reprice, cover, delete and export loads by voice. It is a `BroadcastChannel`, so it works only when both apps are served from the same site (your GitHub Pages address) in the same browser profile. A `file://` copy or another browser cannot be reached. Sign in to Freight Signal once; if no tab is open, JARVIS loads a hidden copy.
