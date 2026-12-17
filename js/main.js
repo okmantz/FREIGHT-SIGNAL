@@ -24,6 +24,7 @@ import { marketKey } from './core/netcommon.js';
 import { mountOwen } from './ui/owen.js';
 import { openPublish } from './ui/pages/trucks.js';
 import { initBridge, onBridge } from './store/bridge.js';
+import { startJarvisBridge } from './ui/jarvisbridge.js';
 import { startWeather } from './store/weather.js';
 import { paceStats, nextWeekStart, weekRangeText } from './core/coverlog.js';
 import { icon } from './ui/icons.js';
@@ -264,6 +265,12 @@ async function boot() {
     view.replaceChildren(h('div', { class: 'banner err' }, 'Storage could not be opened: ' + (e.message || e) + '. Freight Signal needs IndexedDB (not available in some private/guest windows). Use a normal Chrome or Edge profile.'));
     return;
   }
+  // JARVIS loads a hidden copy (?jarvis=1) when no Freight Signal tab is open: it only answers commands, with no tour, timers or pages.
+  if (window.top !== window && new URLSearchParams(location.search).has('jarvis')) {
+    startJarvisBridge({ headless: true });
+    if (cloudOn) cloud.start();
+    return;
+  }
   // The stored appearance wins over the localStorage mirror used for the flash-free first paint.
   syncFromStore(state.settings.appearance);
   // First visit: ask for an e-mail and a password. Later visits: sign in. (Skipped when the person chose "Skip for now".)
@@ -314,6 +321,7 @@ async function boot() {
   setTimeout(maybeStartTour, 350);                        // first login only: the 60-second guided tour
   onBridge(() => { if (current && (current.id === 'system' || current.id === 'drafts')) render(); });
   initBridge();
+  startJarvisBridge();
   startWeather();
   // Housekeeping: retire loads past pickup, refresh the time-based flags and the pace tracker.
   const tick = async () => { try { const n = await actions.expireDue(); if (n) toast(`${n} load${n === 1 ? '' : 's'} past pickup moved to the Cover Log (Expired). You can restore them there.`, 'info', 8000); } catch (e) { console.error(e); } };
