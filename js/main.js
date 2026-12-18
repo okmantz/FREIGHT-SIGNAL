@@ -38,7 +38,8 @@ import { showCloudGate } from './ui/cloudgate.js';
 import { maybeStartTour } from './ui/tour.js';
 import { celebrate } from './ui/celebrate.js';
 import { initShortcuts, showShortcuts } from './ui/shortcuts.js';
-import { initAppearance, syncFromStore, readMirror, getAppearance, resolvedMode, toggleMode, onAppearance } from './ui/appearance.js';
+import { initAppearance, syncFromStore, readMirror, getAppearance, resolvedMode, toggleMode, onAppearance, setAppearance, SKINS, ACCENTS, BACKGROUNDS, FONTS, SIZES } from './ui/appearance.js';
+import { PIECES } from './core/profilepics.js';
 
 // group = heading in the sidebar. `icon` = ui/icons.js name.
 export const TABS = [
@@ -353,13 +354,7 @@ async function boot() {
   onBridge(() => { if (current && (current.id === 'system' || current.id === 'drafts')) render(); });
   initBridge();
   // JARVIS shows you what it did: the right page, broker tab or load.
-  startJarvisBridge({ ui: {
-    async show({ page = 'board', id, broker } = {}) {
-      if (page === 'board') return board.showBoard({ id, broker });
-      if (TABS.some(t => t.id === page)) location.hash = '#/' + page;
-    },
-    notice: (text) => toast('JARVIS: ' + text, 'ok', 6000),
-  } });
+  startJarvisBridge({ ui: jarvisUi });
   startWeather();
   // Housekeeping: retire loads past pickup, refresh the time-based flags and the pace tracker.
   const tick = async () => { try { const n = await actions.expireDue(); if (n) toast(`${n} load${n === 1 ? '' : 's'} past pickup moved to the Cover Log (Expired). You can restore them there.`, 'info', 8000); } catch (e) { console.error(e); } };
@@ -386,6 +381,159 @@ async function boot() {
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
+
+/* ------------------------------------------------------------------------------------------------------------
+ * What JARVIS can do on screen. Each function does what you would do with the mouse: open a page, scroll, press a
+ * button, change the look. Destructive buttons (delete, remove, reset, sign out, send) are never pressed from here;
+ * JARVIS has its own questions and Undo for those.
+ * ------------------------------------------------------------------------------------------------------------ */
+const jnorm = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9$ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const jwait = (ms) => new Promise(r => setTimeout(r, ms));
+const jvisible = (el) => !!(el.offsetParent || el.getClientRects().length) && getComputedStyle(el).visibility !== 'hidden';
+const JBLOCK = /\b(?:delete|remove|trash|wipe|erase|reset|sign ?out|log ?out|clear all|discard|send)\b/i;
+const JCLICK = 'button, a[href], summary, [role="tab"], [role="menuitem"], [data-act]';
+
+/** "sakura" -> the one list entry it means. { ok } | { many: [...] } | { none: true } */
+function jpick(list, query, label = (x) => x.label) {
+  const n = jnorm(query); if (!n) return { none: true };
+  const rows = list.map(x => ({ x, id: jnorm(x.id), label: jnorm(label(x)) }));
+  let hit = rows.filter(r => r.id === n || r.label === n);
+  if (!hit.length) hit = rows.filter(r => r.label.startsWith(n) || r.id.startsWith(n));
+  if (!hit.length) hit = rows.filter(r => r.label.includes(n) || n.includes(r.label) && r.label.length > 3);
+  if (hit.length === 1) return { ok: hit[0].x };
+  return hit.length ? { many: hit.map(r => r.x) } : { none: true };
+}
+
+function jcontrols(scope, { act, text }) {
+  const want = jnorm(text), out = [];
+  for (const el of scope.querySelectorAll(JCLICK)) {
+    if (el.disabled || el.getAttribute('aria-disabled') === 'true') continue;
+    const label = jnorm(el.getAttribute('aria-label') || el.textContent || '') || jnorm(el.title);
+    const title = jnorm(el.title);
+    let score = 0;
+    if (act) score = el.getAttribute('data-act') === act ? 4 : 0;
+    else if (want) score = label === want ? 4 : label.startsWith(want) ? 3 : (` ${label} `).includes(` ${want} `) ? 2 : (label.includes(want) || title.includes(want)) ? 1 : 0;
+    if (score) out.push({ el, label, score });
+  }
+  const top = Math.max(0, ...out.map(o => o.score));
+  return out.filter(o => o.score === top);
+}
+
+const jarvisUi = {
+  page: () => (current && current.id) || '',
+  notice: (text) => toast('JARVIS: ' + text, 'ok', 6000),
+
+  /** Go to a page, a broker tab, or one load. */
+  async show({ page = 'board', id, broker } = {}) {
+    if (page === 'board') return board.showBoard({ id, broker });
+    if (TABS.some(t => t.id === page)) location.hash = '#/' + page;
+  },
+
+  /** The board's search box, "Show" filter, sort order, broker tab and fold state. */
+  async view(args = {}) { await board.setView(args); await jwait(120); return { ok: true }; },
+
+  /** Scroll the page: to 'top' / 'bottom', or dir 'up' / 'down' by `pages` screens, or to the first heading or card that says `text`. */
+  async scroll({ to, dir, pages = 0.8, text } = {}) {
+    const box = document.getElementById('view');
+    if (!box) return { ok: false, error: 'There is nothing to scroll.' };
+    if (text) {
+      const n = jnorm(text);
+      const el = [...box.querySelectorAll('h1, h2, h3, h4, summary, .lanebox, .panel, label')].find(x => jnorm(x.textContent).includes(n));
+      if (!el) return { ok: false, error: `I don't see “${text}” on this page.` };
+      el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      return { ok: true };
+    }
+    if (to === 'top') box.scrollTo({ top: 0, behavior: 'smooth' });
+    else if (to === 'bottom') box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+    else box.scrollBy({ top: (dir === 'up' ? -1 : 1) * Math.round(box.clientHeight * pages), behavior: 'smooth' });
+    return { ok: true };
+  },
+
+  /** Press a button, tab or menu item by its words (or its data-act), on the whole page or inside one load. */
+  async click({ text, act, key } = {}) {
+    if (JBLOCK.test(text || '')) return { ok: false, error: 'I never press delete, remove, reset, sign-out or send buttons myself. Say what you want and I will ask first, or press it yourself.' };
+    const scope = (key && document.querySelector(`[data-key="${CSS.escape(key)}"]`)) || document;
+    let found = jcontrols(scope, { act, text });
+    let opened = [];
+    if (!found.length) {
+      // Menu items live inside closed "More" menus: open them one at a time, look, and close the ones that don't have it.
+      for (const d of scope.querySelectorAll('details.menu:not([open])')) {
+        d.open = true;
+        found = jcontrols(d, { act, text });
+        if (found.length) { opened = [d]; break; }
+        d.open = false;
+      }
+    }
+    found = found.filter(f => !JBLOCK.test(f.label) && (opened.length || jvisible(f.el)));
+    if (!found.length) {
+      const have = [...new Set([...scope.querySelectorAll(JCLICK)].filter(jvisible).map(el => jnorm(el.getAttribute('aria-label') || el.textContent)).filter(x => x && x.length < 40))].slice(0, 14);
+      return { ok: false, error: `I don't see a “${text || act}” button on this page.`, options: have };
+    }
+    const target = found[0];
+    target.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    target.el.click();
+    await jwait(150);
+    return { ok: true, label: target.label, others: found.length - 1 };
+  },
+
+  /** Type into a box found by its label, placeholder or hint. Never a password box. */
+  async fill({ label, value, key } = {}) {
+    const scope = (key && document.querySelector(`[data-key="${CSS.escape(key)}"]`)) || document;
+    const n = jnorm(label);
+    const fields = [...scope.querySelectorAll('input, textarea, select')].filter(el => jvisible(el) && el.type !== 'password' && el.type !== 'hidden' && el.type !== 'file' && !el.disabled);
+    const text = (el) => jnorm([el.getAttribute('aria-label'), el.placeholder, el.title, el.closest('label')?.textContent, el.parentElement?.querySelector('span')?.textContent].filter(Boolean).join(' '));
+    const el = fields.find(f => text(f).includes(n));
+    if (!el) return { ok: false, error: `I don't see a box called “${label}” on this page.` };
+    if (el.tagName === 'SELECT') {
+      const opt = [...el.options].find(o => jnorm(o.textContent).includes(jnorm(value)) || jnorm(o.value) === jnorm(value));
+      if (!opt) return { ok: false, error: `“${label}” has no choice called “${value}”.` };
+      el.value = opt.value;
+    } else el.value = String(value ?? '');
+    el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+    return { ok: true };
+  },
+
+  /** Type a lane or load into the board's paste box so you can watch it get read (nothing is added yet). */
+  async typeLoad({ text = '', clear = false } = {}) {
+    if (location.hash !== '#/board') { await board.showBoard(); await jwait(350); }
+    const ta = document.querySelector('textarea.pastebox');
+    if (!ta) return { ok: false, error: 'I can’t find the paste box.' };
+    ta.value = clear ? '' : String(text);
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    if (!clear) { ta.scrollIntoView({ block: 'center', behavior: 'smooth' }); ta.focus({ preventScroll: true }); }
+    return { ok: true };
+  },
+
+  /** Light / dark, skin, accent, background, animation, sidebar, text size, font and the profile picture ("icon"). */
+  async appearance(p = {}) {
+    const patch = {}, said = [], bad = [];
+    const choose = (key, list, q, name, label) => {
+      const r = jpick(list, q, label);
+      if (r.ok) { patch[key] = r.ok.id; said.push(`${name} ${r.ok.label || r.ok.id}`); }
+      else bad.push(r.many ? `“${q}” could be ${r.many.slice(0, 4).map(x => x.label || x.id).join(', ')}` : `I don't have a ${name} called “${q}”`);
+    };
+    if (p.mode === 'toggle') { toggleMode(); said.push(resolvedMode() + ' mode'); }
+    else if (['dark', 'light', 'auto'].includes(p.mode)) { patch.mode = p.mode; said.push(p.mode + ' mode'); }
+    if (p.skin) choose('skin', SKINS, p.skin, 'theme');
+    if (p.accent) { if (/^(?:auto|default|none)$/i.test(p.accent)) { patch.accent = 'auto'; said.push('the theme’s own accent'); } else choose('accent', ACCENTS, p.accent, 'accent colour'); }
+    if (p.bg) { if (/^(?:none|off|clean|plain|no background|blank)$/i.test(p.bg)) { patch.bg = 'plain'; said.push('a clean background'); } else choose('bg', BACKGROUNDS.filter(b => b.id !== 'image' && b.id !== 'gradient'), p.bg, 'background'); }
+    if (p.bgDim !== undefined) patch.dim = Math.max(0, Math.min(85, Number(p.bgDim) || 0));
+    if (typeof p.motion === 'boolean') { patch.motion = p.motion; said.push(p.motion ? 'animation on' : 'animation off'); }
+    if (p.sidebar === 'full' || p.sidebar === 'compact') { patch.sidebar = p.sidebar; said.push(p.sidebar + ' sidebar'); }
+    if (p.size) choose('size', SIZES.map(([id, label]) => ({ id, label })), p.size, 'text size');
+    if (p.font) choose('font', FONTS.map(([id, label]) => ({ id, label })), p.font, 'font');
+    if (Object.keys(patch).length) setAppearance(patch);
+    if (p.pic !== undefined) {
+      const none = /^(?:none|initials?|letter|default|my initials?)$/i.test(String(p.pic).trim()) || p.pic === '';
+      const r = none ? { ok: { id: '', label: 'your initials' } } : jpick(PIECES, p.pic);
+      if (r.ok) { await actions.savePrefs({ profile: { ...(state.settings.profile || {}), pic: r.ok.id } }); renderChrome(); said.push('profile picture ' + (r.ok.label || r.ok.id)); }
+      else bad.push(r.many ? `“${p.pic}” could be ${r.many.map(x => x.label).join(', ')}` : `I don't have a picture called “${p.pic}”. The choices are ${PIECES.map(x => x.label).join(', ')}.`);
+    }
+    if (!said.length && bad.length) return { ok: false, error: bad[0] + '.' };
+    return { ok: true, said, note: bad.join('. ') };
+  },
+};
+
 window.addEventListener('error', (e) => toast('Unexpected error: ' + e.message, 'err', 8000));
 window.addEventListener('unhandledrejection', (e) => toast('Unexpected error: ' + (e.reason && e.reason.message || e.reason), 'err', 8000));
 boot();

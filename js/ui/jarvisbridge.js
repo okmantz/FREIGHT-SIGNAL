@@ -8,6 +8,7 @@ import { datCsv, datRows, datProblems, datPostings, datFileName } from '../core/
 import { layoutCount } from '../core/matrix.js';
 import { DAT_COLUMNS } from '../core/defaults.js';
 import { gridLabel } from '../core/model.js';
+import { equipFromText } from '../core/equipment.js';
 import { originalLoadDetails } from '../core/loaddetails.js';
 import { rankCarriers } from '../core/ranking.js';
 import { activeTrucks, matchTrucksToLoad } from '../core/truckbook.js';
@@ -15,7 +16,8 @@ import { findTruckInfo, rateViewUrl } from '../core/links.js';
 import { mapsCarriersNearUrl, mapsRouteUrl } from '../core/resources.js';
 import { paceStats } from '../core/coverlog.js';
 
-const BRIDGE_VERSION = 2;
+// 3: per-posting rates, settings, and the on-screen helpers (view, scroll, click, fill, typeLoad, appearance).
+const BRIDGE_VERSION = 3;
 
 const CHANNEL = 'freight-signal-jarvis';
 const RATE_COL = DAT_COLUMNS.findIndex(c => c.key === 'datRate');
@@ -100,7 +102,7 @@ const OPS = {
     return { quick: false, warnings: parsed.flatMap(p => p.warnings), loads: parsed.map(p => ({ fields: p.fields, missing: p.missing })) };
   },
 
-  async add({ fields, weight, rate, noRate, force, rebuildDetails }) {
+  async add({ fields, weight, rate, noRate, force, rebuildDetails, broker }) {
     const f = { ...fields };
     for (const k of Object.keys(f)) if (typeof f[k] === 'string' && k !== 'details') f[k] = f[k].trim();
     f.originState = String(f.originState || '').toUpperCase(); f.destState = String(f.destState || '').toUpperCase();
@@ -112,7 +114,9 @@ const OPS = {
       && lower(head.destCity) === lower(f.destCity) && lower(head.destState) === lower(f.destState) && day(head.pickupEarliest) === day(f.pickupEarliest));
     if (dup && !force) return { ok: false, duplicate: true, error: `${titleOf(dup.head)} for ${f.pickupEarliest} is already on the board.` };
 
-    const p = await actions.addParsedLoad(f, { targetRate: rate ? String(rate) : '' });
+    const known = (state.settings.brokers || []).find(b => lower(b) === lower(broker));
+    if (broker && !known) return { ok: false, error: `${broker} is not one of your broker tabs. Say “add a broker ${broker}” first.` };
+    const p = await actions.addParsedLoad(f, { targetRate: rate ? String(rate) : '', broker: known || '' });
     if (noRate) await actions.setTargetRate([p.id], '');
     let note = '';
     const plan = actions.previewMatrix(p.id);
@@ -193,7 +197,7 @@ const OPS = {
     await actions.restorePostings(u.rows, current.map(p => p.id), u.at);
     return { ok: true, title: u.label, id: u.headId || u.rows[0]?.id };
   },
-  async update({ id, rate, clearRate, weight, pickup, pickupTime, delivery, deliveryTime, equip, priority, contact, broker, note }) {
+  async update({ id, rate, clearRate, weight, pickup, pickupTime, delivery, deliveryTime, equip, equipText, priority, contact, broker, note }) {
     const l = load(id); if (!l) return GONE;
     remember(`the change to ${titleOf(l.head)}`, l);
     const ids = l.members.map(m => m.id);
@@ -215,12 +219,39 @@ const OPS = {
         if (next !== before.text) await actions.setLoadText(l.head.id, { details: next });
       }
     }
-    if (equip) await actions.updateGroup(l.head.id, { equip });
+    if (equip || equipText) await actions.updateGroup(l.head.id, { equip: equip || equipFromText(equipText) });
     if (priority) await actions.setPriority(l.head.id, priority);
     if (contact) await actions.setContact(l.head.id, contact);
     if (broker !== undefined && broker !== null) await actions.setBroker(l.head.id, broker);
     if (note !== undefined && note !== null) await actions.setLoadText(l.head.id, { notes: note });
     return { ok: true, title: titleOf(l.head), load: full(need(id)) };
+  },
+  /**
+   * Rates on individual postings of one load ("add 2600 to A-C and C-A"). Only the postings you name carry that DAT rate; with a DAT rate on
+   * some postings, the others post without one (Freight Signal's own rule). `all` puts one rate on every posting; `clear` removes the rate.
+   */
+  async rates({ id, labels, rate, clear, all }) {
+    const l = need(id); remember(`the rates on ${titleOf(l.head)}`, l);
+    const want = (labels || []).map(x => String(x).toUpperCase());
+    const label = m => gridLabel(m.variant) || 'Single';
+    const rows = all || !want.length ? l.members : l.members.filter(m => want.includes(label(m)));
+    const missing = all ? [] : want.filter(w => !l.members.some(m => label(m) === w));
+    if (!rows.length) return { ok: false, error: `${titleOf(l.head)} has no posting ${want.join(' or ')}.` };
+    if (clear) await actions.setDatRate(rows.map(m => m.id), '');
+    else if (all) { await actions.setTargetRate(l.members.map(m => m.id), rate); await actions.clearDatRates(l.head.id); }
+    else await actions.setDatRate(rows.map(m => m.id), rate);
+    const after = need(id), withRate = after.members.filter(m => Number(m.datRate) > 0).length;
+    const note = !clear && !all && after.members.length > rows.length && state.settings.postTargetOnDat !== false
+      ? `Only ${withRate} of ${after.members.length} postings carry a rate on DAT now; the others post without one.` : '';
+    return { ok: true, title: titleOf(l.head), set: rows.map(label), missing, withRate, total: after.members.length, note, load: full(after) };
+  },
+  /** A few board switches (System page), by name. */
+  async setting({ key, value }) {
+    const OK = { postTargetOnDat: v => typeof v === 'boolean', postBroadEquip: v => typeof v === 'boolean', postExtended: v => typeof v === 'boolean',
+      matrixLayout: v => v === 'grid9' || v === 'diag3', matrixMode: v => v === 'auto' || v === 'ask' };
+    if (!Object.hasOwn(OK, key) || !OK[key](value)) return { ok: false, error: 'I can’t change that setting by voice.' };
+    await actions.savePrefs({ [key]: value });
+    return { ok: true, key, value };
   },
   async reprice({ id, step }) {
     const l = need(id); remember(`the rate change on ${titleOf(l.head)}`, l);
@@ -298,7 +329,7 @@ const OPS = {
     return { ok: true };
   },
 };
-const CHANGES = new Set(['add', 'cover', 'delete', 'deletePosting', 'undo', 'update', 'reprice', 'confirmTarget', 'datAvg', 'addBroker', 'matrix', 'reshuffle', 'outreach', 'truckCheck', 'laneScan', 'rescue', 'saveSpare', 'posted']);
+const CHANGES = new Set(['rates', 'setting', 'add', 'cover', 'delete', 'deletePosting', 'undo', 'update', 'reprice', 'confirmTarget', 'datAvg', 'addBroker', 'matrix', 'reshuffle', 'outreach', 'truckCheck', 'laneScan', 'rescue', 'saveSpare', 'posted']);
 
 /** Run one operation by name. Exported for the tests. */
 export async function runOp(op, args = {}) {
@@ -308,8 +339,11 @@ export async function runOp(op, args = {}) {
 
 /** headless = the hidden working copy JARVIS loads when no Freight Signal tab is open. */
 // After these, the visible tab brings the load up so you can watch it happen.
-const FOLLOW = new Set(['add', 'update', 'reprice', 'reshuffle', 'matrix', 'outreach', 'rescue', 'undo', 'deletePosting', 'confirmTarget']);
-const NOTICE = { add: 'load added', cover: 'marked covered', delete: 'deleted', deletePosting: 'posting deleted', undo: 'undone', update: 'load updated', reprice: 'rate changed', reshuffle: 'postings reshuffled', matrix: 'matrix built', outreach: 'outreach drafted', truckCheck: 'truck check drafted', rescue: 'Auto Rescue updated', posted: 'marked posted' };
+const FOLLOW = new Set(['rates', 'add', 'update', 'reprice', 'reshuffle', 'matrix', 'outreach', 'rescue', 'undo', 'deletePosting', 'confirmTarget']);
+const NOTICE = { rates: 'posting rates set', add: 'load added', cover: 'marked covered', delete: 'deleted', deletePosting: 'posting deleted', undo: 'undone', update: 'load updated', reprice: 'rate changed', reshuffle: 'postings reshuffled', matrix: 'matrix built', outreach: 'outreach drafted', truckCheck: 'truck check drafted', rescue: 'Auto Rescue updated', posted: 'marked posted' };
+
+// These need the real screen (a visible tab). The hidden working copy answers them with a polite error.
+const UI_OPS = new Set(['view', 'scroll', 'click', 'fill', 'typeLoad', 'appearance']);
 
 export function startJarvisBridge({ headless = false, ui = null } = {}) {
   if (!('BroadcastChannel' in globalThis)) return;
@@ -326,7 +360,11 @@ export function startJarvisBridge({ headless = false, ui = null } = {}) {
       serial(async () => {
         try {
           await reloadStores();
-          const result = m.op === 'show' ? (ui ? (await ui.show(m.args), { ok: true }) : { ok: false, error: 'Open Freight Signal in a tab so I can show you.' }) : await runOp(m.op, m.args);
+          let result;
+          if (m.op === 'show') result = ui ? (await ui.show(m.args), { ok: true }) : { ok: false, error: 'Open Freight Signal in a tab so I can show you.' };
+          else if (UI_OPS.has(m.op)) result = ui ? await ui[m.op](m.args || {}) : { ok: false, error: 'Open Freight Signal in a tab so I can do that on screen.' };
+          else result = await runOp(m.op, m.args);
+          if (m.op === 'board' && result && ui?.page) result = { ...result, page: ui.page() };
           if (ui && result?.ok !== false) {
             const id = m.args?.id || result?.load?.id || result?.id;
             if (FOLLOW.has(m.op) && id) await ui.show({ page: 'board', id });

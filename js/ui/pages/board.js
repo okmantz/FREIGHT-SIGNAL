@@ -614,6 +614,27 @@ export async function showBoard({ id, broker } = {}) {
   if (location.hash === '#/board') await rerender(); else location.hash = '#/board';
 }
 
+/** The data-key of the load card that holds this posting id (what JARVIS needs to click inside one specific load). */
+export const boxKeyFor = (id) => (laneBoxes(state.postings).find(b => b.members.some(m => m.id === id)) || {}).key || '';
+
+/**
+ * JARVIS (voice): change what the board shows. Every part is optional.
+ *   filter  the "Search lanes" box ('' clears it)       quick  the "Show" drop-down key ('' = All loads)
+ *   sortBy  '' | 'pickup' | 'pickupDesc'                broker  a broker tab ('__all' = All, '' = Unassigned)
+ *   collapse 'all' folds every load, 'none' unfolds every load
+ */
+export async function setView({ filter: f, quick: q, sortBy, broker, collapse } = {}) {
+  if (f !== undefined && f !== null) filter = String(f);
+  if (q !== undefined && q !== null) quick = String(q);
+  if (broker !== undefined && broker !== null) brokerTab = broker;
+  const patch = {};
+  if (sortBy !== undefined && sortBy !== null && SORTS.some(([k]) => k === sortBy)) patch.sortBy = sortBy;
+  if (collapse === 'all') patch.collapsed = laneBoxes(state.postings).map(b => b.key);
+  if (collapse === 'none') patch.collapsed = [];
+  if (Object.keys(patch).length) await saveUi(patch);
+  if (location.hash === '#/board') await rerender(); else location.hash = '#/board';
+}
+
 /** Called by main.js after the board is on screen. */
 export function afterRender() {
   if (!pendingKey) return;
