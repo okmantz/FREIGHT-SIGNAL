@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3OYSgUDYSU66AAPoWQUmqjzOUKE61uY2XIfLIf1R7rE=' 'sha256-3OYSgUDYSU66AAPoWQUmqjzOUKE61uY2XIfLIf1R7rE=' 'sha256-y70I2I4IAdh8gij8cCkrRG5UU1+Xc1YJYsJe/2Y0xJw=' 'sha256-u3L54SBF58YnwtvGMTd9mqKmDFI1/HCsBxo+jmvYMBI='; style-src 'sha256-crYkZyqD3WScZsyX23wpwY6l2OK8vStnceZxxcywCzI='; img-src data: blob: https://tile.openstreetmap.org https://server.arcgisonline.com https://*.tile.opentopomap.org; connect-src https://api.weather.gov https://valhalla1.openstreetmap.de https://router.project-osrm.org https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseio.com https://*.firebasedatabase.app; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3OYSgUDYSU66AAPoWQUmqjzOUKE61uY2XIfLIf1R7rE=' 'sha256-3OYSgUDYSU66AAPoWQUmqjzOUKE61uY2XIfLIf1R7rE=' 'sha256-y70I2I4IAdh8gij8cCkrRG5UU1+Xc1YJYsJe/2Y0xJw=' 'sha256-LYdtxgqCRTO8oTEyx/zG7z7QeLRAT7X6NtIxr4u8e7o='; style-src 'sha256-crYkZyqD3WScZsyX23wpwY6l2OK8vStnceZxxcywCzI='; img-src data: blob: https://tile.openstreetmap.org https://server.arcgisonline.com https://*.tile.opentopomap.org; connect-src https://api.weather.gov https://valhalla1.openstreetmap.de https://router.project-osrm.org https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseio.com https://*.firebasedatabase.app; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#060a11">
 <title>FREIGHT SIGNAL by O.K. Mantz</title>
@@ -4598,11 +4598,11 @@ svg.leaflet-image-layer.leaflet-interactive path {
       projection = week;
     } else if (prog.fraction >= 0.08) projection = Math.round(week / prog.fraction);
     if (projection !== null) status = projection >= floor ? "on" : projection >= floor * 0.9 ? "close" : "short";
-    const need2 = Math.max(0, floor - week);
-    const perDay = prog.daysLeft > 0 ? Math.ceil(need2 / prog.daysLeft) : need2;
+    const need3 = Math.max(0, floor - week);
+    const perDay = prog.daysLeft > 0 ? Math.ceil(need3 / prog.daysLeft) : need3;
     const word = status === "on" ? "on pace" : status === "close" ? "just short" : status === "short" ? "short" : "";
-    const text2 = projection === null ? `Too early in the week to project - ${need2} to go to reach ${floor}.` : `At the current rate you land at ${projection} \u2014 ${word}.`;
-    return { today, week, floor, projection, status, need: need2, perDay, text: text2, fraction: prog.fraction, daysLeft: prog.daysLeft, weekStart: ws, resetsAt: we2, weekKey: weekKey(now) };
+    const text2 = projection === null ? `Too early in the week to project - ${need3} to go to reach ${floor}.` : `At the current rate you land at ${projection} \u2014 ${word}.`;
+    return { today, week, floor, projection, status, need: need3, perDay, text: text2, fraction: prog.fraction, daysLeft: prog.daysLeft, weekStart: ws, resetsAt: we2, weekKey: weekKey(now) };
   }
   function weekRangeText(d2 = /* @__PURE__ */ new Date()) {
     const a = weekStart(d2), b2 = new Date(a);
@@ -4971,22 +4971,22 @@ svg.leaflet-image-layer.leaflet-interactive path {
       if (i === 0 && j2 === 0) continue;
       const n = nearbyNumber(i, j2);
       const o = plan.origins[i], d2 = plan.dests[j2];
-      const copy = JSON.parse(JSON.stringify(source));
-      copy.id = blankPosting().id;
-      copy.originCity = o.city;
-      copy.originState = o.state;
-      copy.originZip = normalizeZip(o.zip);
-      copy.destCity = d2.city;
-      copy.destState = d2.state;
-      copy.destZip = normalizeZip(d2.zip);
-      copy.variant = "Nearby " + n;
-      copy.groupId = groupId;
-      copy.originAltMiles = vbaRound(o.miles, 1);
-      copy.destAltMiles = vbaRound(d2.miles, 1);
-      copy.inquiryCount = laneInquiryCount(caches, o.city, o.state, d2.city, d2.state);
-      initializeLoadControls(copy, settings);
-      copy.outreach = "No";
-      rows.push(copy);
+      const copy2 = JSON.parse(JSON.stringify(source));
+      copy2.id = blankPosting().id;
+      copy2.originCity = o.city;
+      copy2.originState = o.state;
+      copy2.originZip = normalizeZip(o.zip);
+      copy2.destCity = d2.city;
+      copy2.destState = d2.state;
+      copy2.destZip = normalizeZip(d2.zip);
+      copy2.variant = "Nearby " + n;
+      copy2.groupId = groupId;
+      copy2.originAltMiles = vbaRound(o.miles, 1);
+      copy2.destAltMiles = vbaRound(d2.miles, 1);
+      copy2.inquiryCount = laneInquiryCount(caches, o.city, o.state, d2.city, d2.state);
+      initializeLoadControls(copy2, settings);
+      copy2.outreach = "No";
+      rows.push(copy2);
     }
     return rows;
   }
@@ -10214,13 +10214,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
     let plan;
     if (members.length > 1) plan = await actions.rebuildMatrix(head.id, { reach: dec.reach, crossState: dec.crossState });
     else {
-      const copy = JSON.parse(JSON.stringify(head));
-      plan = planMatrix({ source: copy, zipMap: state.zip, inquiries: state.inquiries, coverLog: state.coverLog, settings: state.settings, reach: dec.reach, crossState: dec.crossState });
+      const copy2 = JSON.parse(JSON.stringify(head));
+      plan = planMatrix({ source: copy2, zipMap: state.zip, inquiries: state.inquiries, coverLog: state.coverLog, settings: state.settings, reach: dec.reach, crossState: dec.crossState });
       if (plan.ok) {
-        head.originCity = copy.originCity;
-        head.originState = copy.originState;
-        head.originZip = copy.originZip;
-        head.destState = copy.destState;
+        head.originCity = copy2.originCity;
+        head.originState = copy2.originState;
+        head.originZip = copy2.originZip;
+        head.destState = copy2.destState;
         await actions.createMatrix(head.id, plan);
       }
     }
@@ -10684,6 +10684,17 @@ svg.leaflet-image-layer.leaflet-interactive path {
           emit();
           return before - state.postings.length;
         },
+        /** Put earlier copies of a load's postings back (JARVIS "undo"): drops `removeIds`, then re-inserts `rows` where the load was. */
+        async restorePostings(rows, removeIds = [], at2 = -1) {
+          const drop = /* @__PURE__ */ new Set([...removeIds, ...rows.map((r) => r.id)]);
+          const first2 = state.postings.findIndex((p2) => drop.has(p2.id));
+          state.postings = state.postings.filter((p2) => !drop.has(p2.id));
+          const where = first2 >= 0 ? first2 : at2 >= 0 ? Math.min(at2, state.postings.length) : state.postings.length;
+          state.postings.splice(where, 0, ...rows.map((r) => JSON.parse(JSON.stringify(r))));
+          await savePostings();
+          emit();
+          return rows.length;
+        },
         async setPriority(id, priority) {
           const p2 = state.postings.find((x2) => x2.id === id);
           if (!p2) return;
@@ -11025,8 +11036,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
           const tried = Array.isArray(head.triedCities) ? head.triedCities : [];
           const ownRates = new Map(members.filter((m2) => m2.variant !== "Original" && Number(cleanRate(m2.datRate)) > 0).map((m2) => [m2.variant, m2.datRate]));
           const ids = new Set(members.filter((m2) => m2.variant !== "Original").map((m2) => m2.id));
-          const copy = JSON.parse(JSON.stringify(head));
-          const run2 = (exclude) => planMatrix({ source: copy, zipMap: state.zip, inquiries: state.inquiries, coverLog: state.coverLog, settings: state.settings, exclude, reach: Number(opts2.reach) > 1 ? Number(opts2.reach) : 1, crossState: !!opts2.crossState, usedStates: [...new Set([...tried, ...current4].map((k2) => String(k2).split("|")[1]).filter(Boolean))].map((x2) => x2.toUpperCase()) });
+          const copy2 = JSON.parse(JSON.stringify(head));
+          const run2 = (exclude) => planMatrix({ source: copy2, zipMap: state.zip, inquiries: state.inquiries, coverLog: state.coverLog, settings: state.settings, exclude, reach: Number(opts2.reach) > 1 ? Number(opts2.reach) : 1, crossState: !!opts2.crossState, usedStates: [...new Set([...tried, ...current4].map((k2) => String(k2).split("|")[1]).filter(Boolean))].map((x2) => x2.toUpperCase()) });
           let plan = run2([.../* @__PURE__ */ new Set([...current4, ...tried])]);
           let recycled = false;
           if (!plan.ok) {
@@ -11094,13 +11105,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
           const source = state.postings.find((x2) => x2.id === id);
           if (!source) return { ok: false, error: "Posting not found." };
           if (hasAlternates(state.postings, source)) return { ok: false, error: "This load already has alternate rows. Delete/cover that group before rebuilding it." };
-          const copy = JSON.parse(JSON.stringify(source));
-          const plan = planMatrix({ source: copy, zipMap: state.zip, inquiries: state.inquiries, coverLog: state.coverLog, settings: state.settings });
+          const copy2 = JSON.parse(JSON.stringify(source));
+          const plan = planMatrix({ source: copy2, zipMap: state.zip, inquiries: state.inquiries, coverLog: state.coverLog, settings: state.settings });
           if (plan.ok) {
-            source.originCity = copy.originCity;
-            source.originState = copy.originState;
-            source.originZip = copy.originZip;
-            source.destState = copy.destState;
+            source.originCity = copy2.originCity;
+            source.originState = copy2.originState;
+            source.originZip = copy2.originZip;
+            source.destState = copy2.destState;
           }
           return plan;
         },
@@ -11849,14 +11860,14 @@ svg.leaflet-image-layer.leaflet-interactive path {
             carrier = state.carriers.find((c2) => email && normalizeText(c2.email) === normalizeText(email));
             const isNew = !carrier;
             if (!carrier) carrier = { id: uid(), ...Object.fromEntries(CARRIER_KEYS.map((k2) => [k2, ""])) };
-            const copy = (k2, v) => {
+            const copy2 = (k2, v) => {
               if (String(v ?? "").trim() !== "") carrier[k2] = v;
             };
-            copy("email", email);
-            copy("originCity", q5.originCity);
-            copy("originState", q5.originState);
-            copy("destCity", q5.destCity);
-            copy("destState", q5.destState);
+            copy2("email", email);
+            copy2("originCity", q5.originCity);
+            copy2("originState", q5.originState);
+            copy2("destCity", q5.destCity);
+            copy2("destState", q5.destState);
             if (!String(carrier.status ?? "").trim()) carrier.status = "Active";
             if (isNew) state.carriers.push(carrier);
             await guard(() => put("carriers", carrier));
@@ -14849,10 +14860,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
     if (!a) return "";
     if (!a.ok) return a.reason;
     const where = a.level === "lane" ? "this lane" : "similar lanes";
-    const need2 = a.medianLift > 0 ? `the rate was raised a median ${"$" + a.medianLift} before it covered` : "the first posted rate usually covered it";
+    const need3 = a.medianLift > 0 ? `the rate was raised a median ${"$" + a.medianLift} before it covered` : "the first posted rate usually covered it";
     const share = a.medianLift > 0 || a.shareRaised > 0 ? ` (${Math.round(a.shareRaised * 100)}% needed any raise)` : "";
     const mine2 = raised > 0 ? ` You have raised it $${Math.round(raised)} so far.` : "";
-    return `On ${a.n} verified covers on ${where} (${a.contributors} teammates), ${need2}${share}.${mine2}`;
+    return `On ${a.n} verified covers on ${where} (${a.contributors} teammates), ${need3}${share}.${mine2}`;
   }
   var DEFAULTS, KINDS, monthKey, shardKey, laneFields, carrierFields, milesOf, within, verifiedRate, laneOf3;
   var init_laneintel = __esm({
@@ -16496,7 +16507,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       const source = state.postings.find((x2) => x2.id === id);
       if (!source) return resolve(false);
       const caches = plan.caches, attr = attributionFromLog(state.coverLog);
-      const remember = h("input", { type: "checkbox", "data-live": "" });
+      const remember2 = h("input", { type: "checkbox", "data-live": "" });
       const why = plan.quality.reasons.length ? h("div", { class: "banner" }, h("b", null, "Why you are being asked: "), plan.quality.reasons.join(" ")) : h("p", { class: "muted" }, 'You chose "ask before building" in System > Matrix.');
       const msg = h("pre", { class: "plain small" }, buildPreviewMessage(plan.origins, plan.dests, layoutOf(state.settings)));
       let done = false;
@@ -16507,7 +16518,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         why,
         pickerFor("origin", plan, caches, attr, source),
         pickerFor("dest", plan, caches, attr, source),
-        h("label", { class: "inl" }, remember, " Remember these picks for this origin / destination"),
+        h("label", { class: "inl" }, remember2, " Remember these picks for this origin / destination"),
         msg
       );
       modal({
@@ -16520,7 +16531,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
             resolve(false);
           } },
           { label: "Create " + layoutCount(state.settings) + " postings", kind: "primary", onClick: async () => {
-            if (remember.checked) {
+            if (remember2.checked) {
               const pins = { ...state.settings.matrixPins || {} };
               pins[pinKey(plan.origins[0].city, plan.origins[0].state)] = plan.origins.slice(1).map((o) => ({ city: o.city, state: o.state }));
               pins[pinKey(plan.dests[0].city, plan.dests[0].state)] = plan.dests.slice(1).map((o) => ({ city: o.city, state: o.state }));
@@ -18087,7 +18098,7 @@ Sent from ${cfg3.contactEmail || "my broker account"}.` };
     const b2 = boardSettings(state.settings);
     const ts = trucksmarterCsv(live2, ctx2), tp = truckerPathCsv(live2, ctx2);
     const fixes = h("div", { class: "grid2" });
-    const need2 = (key, label2, ph) => {
+    const need3 = (key, label2, ph) => {
       const i = h("input", { class: "cell", value: b2[key] || "", placeholder: ph, "aria-label": label2, "data-live": "1" });
       i.addEventListener("change", async () => {
         await actions.saveSettings({ boards: { ...state.settings.boards || {}, [key]: i.value.trim() } });
@@ -18095,8 +18106,8 @@ Sent from ${cfg3.contactEmail || "my broker account"}.` };
       });
       return h("label", { class: "field" }, h("span", { class: "lbl" }, label2), i);
     };
-    if (!b2.contactPhone) fixes.append(need2("contactPhone", "Your phone (required by TruckSmarter)", "(312) 555-0100"));
-    if (!b2.contactEmail) fixes.append(need2("contactEmail", "Your e-mail", "you@tql.com"));
+    if (!b2.contactPhone) fixes.append(need3("contactPhone", "Your phone (required by TruckSmarter)", "(312) 555-0100"));
+    if (!b2.contactEmail) fixes.append(need3("contactEmail", "Your e-mail", "you@tql.com"));
     const section2 = (name, r, getName, extra) => h(
       "div",
       { class: "panel" },
@@ -22272,8 +22283,11 @@ ${d2.body}`, "E-mail text copied. Attach the CSV you downloaded.");
   var board_exports = {};
   __export(board_exports, {
     afterRender: () => afterRender,
+    boxKeyFor: () => boxKeyFor,
     focusLoad: () => focusLoad,
-    render: () => render4
+    render: () => render4,
+    setView: () => setView,
+    showBoard: () => showBoard
   });
   async function copyLoadDetails(members, btn) {
     const d2 = originalLoadDetails(members);
@@ -23059,6 +23073,27 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
     if (location.hash === "#/board") await rerender2();
     else location.hash = "#/board";
   }
+  async function showBoard({ id, broker } = {}) {
+    filter = "";
+    quick = "";
+    brokerTab = broker === void 0 || broker === null ? "__all" : broker;
+    const box = id ? laneBoxes(state.postings).find((b2) => b2.members.some((m2) => m2.id === id)) : null;
+    if (box) return focusLoad(box.key);
+    if (location.hash === "#/board") await rerender2();
+    else location.hash = "#/board";
+  }
+  async function setView({ filter: f, quick: q5, sortBy, broker, collapse } = {}) {
+    if (f !== void 0 && f !== null) filter = String(f);
+    if (q5 !== void 0 && q5 !== null) quick = String(q5);
+    if (broker !== void 0 && broker !== null) brokerTab = broker;
+    const patch = {};
+    if (sortBy !== void 0 && sortBy !== null && SORTS.some(([k2]) => k2 === sortBy)) patch.sortBy = sortBy;
+    if (collapse === "all") patch.collapsed = laneBoxes(state.postings).map((b2) => b2.key);
+    if (collapse === "none") patch.collapsed = [];
+    if (Object.keys(patch).length) await saveUi(patch);
+    if (location.hash === "#/board") await rerender2();
+    else location.hash = "#/board";
+  }
   function afterRender() {
     if (!pendingKey) return;
     const key = pendingKey;
@@ -23072,7 +23107,7 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
       }
     }, 80);
   }
-  var filter, quick, brokerTab, SORTS, optsOpen, selected, rerender2, pendingKey, ui3, collapsedSet, saveUi, setCollapsed, REPLY_ASK, agoText, datOpts, DAT_RATE_COL, EQ_TITLE, targetChip, targetPeek, openLink;
+  var filter, quick, brokerTab, SORTS, optsOpen, selected, rerender2, pendingKey, ui3, collapsedSet, saveUi, setCollapsed, REPLY_ASK, agoText, datOpts, DAT_RATE_COL, EQ_TITLE, targetChip, targetPeek, openLink, boxKeyFor;
   var init_board = __esm({
     "js/ui/pages/board.js"() {
       init_dom();
@@ -23148,6 +23183,7 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
         if (!url) return toast(why, "warn");
         openExternal(url);
       };
+      boxKeyFor = (id) => (laneBoxes(state.postings).find((b2) => b2.members.some((m2) => m2.id === id)) || {}).key || "";
     }
   });
 
@@ -23755,12 +23791,12 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
       const bonus = spec.boost ? Math.max(0, Math.min(spec.boostMax || 6, Number(spec.boost(record)) || 0)) : 0;
       scored.push({ record, score: total + bonus * 0.1, matched: [...matched], all: nonFiller ? reqHits === nonFiller : hits === q5.terms.length, hits });
     }
-    const full = scored.filter((r) => r.all);
-    const use = full.length ? full : scored.sort((a, b2) => b2.hits - a.hits || b2.score - a.score);
+    const full2 = scored.filter((r) => r.all);
+    const use = full2.length ? full2 : scored.sort((a, b2) => b2.hits - a.hits || b2.score - a.score);
     const name = spec.fields.find((f) => f.kind === "name");
     const nameOf2 = (r) => name ? String(name.get(r.record) || "") : "";
     use.sort((a, b2) => b2.score - a.score || nameOf2(a).localeCompare(nameOf2(b2), void 0, { sensitivity: "base" }));
-    return { results: use, partial: !full.length && use.length > 0, terms: q5.terms };
+    return { results: use, partial: !full2.length && use.length > 0, terms: q5.terms };
   }
   function highlightParts(text2, terms) {
     const s = String(text2 ?? "");
@@ -29934,11 +29970,30 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
     }
     return out;
   }
+  function remember(label2, l) {
+    undoStack.push({ label: label2, rows: copy(l.members), groupId: l.head.groupId || "", headId: l.head.id, at: state.postings.findIndex((p2) => p2.id === l.members[0].id) });
+    if (undoStack.length > 30) undoStack.shift();
+  }
+  function retime(details, kind, { date, time } = {}) {
+    const text2 = String(details ?? "");
+    if (!text2.trim() || !date && !time) return text2;
+    const line2 = new RegExp(`^([ \\t]*${kind} Date/Time:)[ \\t]*([^\\n]*)$`, "im");
+    const build = (old) => {
+      const d2 = /\d{1,2}\/\d{1,2}(?:\/\d{2,4})?/.exec(old)?.[0] || "";
+      const rest = old.replace(d2, "").trim();
+      return [date || d2, time || rest].filter(Boolean).join(" ");
+    };
+    if (line2.test(text2)) return text2.replace(line2, (m2, label2, old) => `${label2} ${build(old)}`);
+    const after = new RegExp(`^([ \\t]*)${kind}:[^\\n]*$`, "im");
+    return after.test(text2) ? text2.replace(after, (m2, pad3) => `${m2}
+${pad3}${kind} Date/Time: ${build("")}`) : `${text2}
+${kind} Date/Time: ${build("")}`;
+  }
   async function runOp(op, args = {}) {
     if (!Object.hasOwn(OPS, op)) throw new Error("Freight Signal does not know that command. Update both apps.");
     return OPS[op](args);
   }
-  function startJarvisBridge({ headless = false } = {}) {
+  function startJarvisBridge({ headless = false, ui: ui4 = null } = {}) {
     if (!("BroadcastChannel" in globalThis)) return;
     const bus = new BroadcastChannel(CHANNEL);
     const me3 = `fs-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -29948,13 +30003,22 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
     });
     const serial = (fn) => queue = queue.then(fn, fn);
     bus.onmessage = ({ data: m2 }) => {
-      if (m2?.type === "ping") bus.postMessage({ type: "pong", ping: m2.ping, from: me3, ready: state.ready, headless, focusedAt });
+      if (m2?.type === "ping") bus.postMessage({ type: "pong", ping: m2.ping, from: me3, ready: state.ready, headless, focusedAt, version: BRIDGE_VERSION2 });
       else if (m2?.type === "changed" && m2.from !== me3) serial(() => reloadStores()).catch((e) => console.error(e));
       else if (m2?.type === "call" && m2.to === me3) {
         serial(async () => {
           try {
             await reloadStores();
-            const result = await runOp(m2.op, m2.args);
+            let result;
+            if (m2.op === "show") result = ui4 ? (await ui4.show(m2.args), { ok: true }) : { ok: false, error: "Open Freight Signal in a tab so I can show you." };
+            else if (UI_OPS.has(m2.op)) result = ui4 ? await ui4[m2.op](m2.args || {}) : { ok: false, error: "Open Freight Signal in a tab so I can do that on screen." };
+            else result = await runOp(m2.op, m2.args);
+            if (m2.op === "board" && result && ui4?.page) result = { ...result, page: ui4.page() };
+            if (ui4 && result?.ok !== false) {
+              const id = m2.args?.id || result?.load?.id || result?.id;
+              if (FOLLOW.has(m2.op) && id) await ui4.show({ page: "board", id });
+              if (NOTICE[m2.op]) ui4.notice(NOTICE[m2.op]);
+            }
             bus.postMessage({ type: "result", id: m2.id, result });
             if (CHANGES.has(m2.op)) bus.postMessage({ type: "changed", from: me3 });
           } catch (e) {
@@ -29973,7 +30037,7 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
       last2 = now;
     }, 2e3);
   }
-  var CHANNEL, RATE_COL, lower, day2, titleOf, membersOf, summary, load, GONE, reweigh, OPS, CHANGES;
+  var BRIDGE_VERSION2, CHANNEL, RATE_COL, lower, day2, titleOf, membersOf, summary, load, GONE, reweigh, undoStack, copy, timeLine, full, carrierCtx, need2, OPS, CHANGES, FOLLOW, NOTICE, UI_OPS;
   var init_jarvisbridge = __esm({
     "js/ui/jarvisbridge.js"() {
       init_state();
@@ -29982,6 +30046,15 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
       init_dat();
       init_matrix();
       init_defaults();
+      init_model();
+      init_equipment();
+      init_loaddetails();
+      init_ranking();
+      init_truckbook();
+      init_links();
+      init_resources();
+      init_coverlog();
+      BRIDGE_VERSION2 = 4;
       CHANNEL = "freight-signal-jarvis";
       RATE_COL = DAT_COLUMNS.findIndex((c2) => c2.key === "datRate");
       lower = (v) => String(v ?? "").trim().toLowerCase();
@@ -30006,6 +30079,32 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
       load = (id) => boardLoads().find((l) => l.members.some((m2) => m2.id === id)) || null;
       GONE = { ok: false, error: "That load is no longer on the board." };
       reweigh = (details, weight) => String(details ?? "").replace(/^([ \t]*Weight:)[^\n]*$/im, `$1 ${Number(weight).toLocaleString("en-US")} lbs`);
+      undoStack = [];
+      copy = (v) => JSON.parse(JSON.stringify(v));
+      timeLine = (details, kind) => new RegExp(`^[ \\t]*${kind} Date/Time:[ \\t]*([^\\n]*)$`, "im").exec(String(details ?? ""))?.[1].trim() || "";
+      full = (l) => {
+        const h2 = l.head, rescue = state.autoRescues.find((r) => r.id === h2.id);
+        const ids = new Set(l.members.map((m2) => m2.id));
+        return {
+          ...summary(l),
+          weight: Number(String(h2.weight).replace(/[^0-9.]/g, "")) || "",
+          equip: h2.equip,
+          broker: h2.broker || "",
+          priority: h2.priority || "Low",
+          contact: h2.contact || "Email",
+          pickupTime: timeLine(h2.details, "Pickup"),
+          delivery: timeLine(h2.details, "Delivery"),
+          rescue: rescue?.status === "active",
+          replies: state.inquiries.filter((q5) => ids.has(q5.postingId)).length,
+          rows: l.members.map((m2) => ({ id: m2.id, label: gridLabel(m2.variant) || "Single", from: `${m2.originCity}, ${m2.originState}`, to: `${m2.destCity}, ${m2.destState}`, datRate: Number(m2.datRate) || "" }))
+        };
+      };
+      carrierCtx = () => ({ zip: state.zip, settings: state.settings, coverLog: state.coverLog, inquiries: state.inquiries, assignments: state.assignments });
+      need2 = (id) => {
+        const l = load(id);
+        if (!l) throw new Error(GONE.error);
+        return l;
+      };
       OPS = {
         read({ text: text2 }) {
           const raw = String(text2 || "");
@@ -30021,7 +30120,7 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
           const parsed = splitLoads(raw, state.settings.loadSeparatorRegex).map((b2) => parseTqlLoad(b2)).filter((p2) => p2.fields.originCity || p2.fields.destCity);
           return { quick: false, warnings: parsed.flatMap((p2) => p2.warnings), loads: parsed.map((p2) => ({ fields: p2.fields, missing: p2.missing })) };
         },
-        async add({ fields, weight, rate: rate3, noRate, force, rebuildDetails }) {
+        async add({ fields, weight, rate: rate3, noRate, force, rebuildDetails, broker }) {
           const f = { ...fields };
           for (const k2 of Object.keys(f)) if (typeof f[k2] === "string" && k2 !== "details") f[k2] = f[k2].trim();
           f.originState = String(f.originState || "").toUpperCase();
@@ -30032,7 +30131,9 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
           }
           const dup = boardLoads().find(({ head }) => lower(head.originCity) === lower(f.originCity) && lower(head.originState) === lower(f.originState) && lower(head.destCity) === lower(f.destCity) && lower(head.destState) === lower(f.destState) && day2(head.pickupEarliest) === day2(f.pickupEarliest));
           if (dup && !force) return { ok: false, duplicate: true, error: `${titleOf(dup.head)} for ${f.pickupEarliest} is already on the board.` };
-          const p2 = await actions.addParsedLoad(f, { targetRate: rate3 ? String(rate3) : "" });
+          const known = (state.settings.brokers || []).find((b2) => lower(b2) === lower(broker));
+          if (broker && !known) return { ok: false, error: `${broker} is not one of your broker tabs. Say \u201Cadd a broker ${broker}\u201D first.` };
+          const p2 = await actions.addParsedLoad(f, { targetRate: rate3 ? String(rate3) : "", broker: known || "" });
           if (noRate) await actions.setTargetRate([p2.id], "");
           let note2 = "";
           const plan = actions.previewMatrix(p2.id);
@@ -30043,9 +30144,12 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
           const added = load(p2.id);
           return { ok: true, load: summary(added), matrix: added.members.length, note: note2 };
         },
-        export({ ids } = {}) {
-          const chosen = ids?.length ? boardLoads().filter((l) => l.members.some((m2) => ids.includes(m2.id))) : boardLoads();
-          const rows = datPostings(chosen.flatMap((l) => l.members));
+        export({ ids, broker, posting } = {}) {
+          let chosen = ids?.length ? boardLoads().filter((l) => l.members.some((m2) => ids.includes(m2.id))) : boardLoads();
+          if (broker !== void 0 && broker !== null) chosen = chosen.filter((l) => lower(l.head.broker) === lower(broker));
+          let members = chosen.flatMap((l) => l.members);
+          if (posting) members = members.filter((m2) => lower(gridLabel(m2.variant)) === lower(posting));
+          const rows = datPostings(members);
           if (!rows.length) return { ok: false, error: "There is nothing on the board to export." };
           const opts2 = { targetAsRate: state.settings.postTargetOnDat !== false, all: state.postings, broadEquip: state.settings.postBroadEquip === true, extended: state.settings.postExtended === true };
           return {
@@ -30062,32 +30166,216 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
           const at2 = (p2, state_, city) => !p2 || lower(state_) === lower(p2.state) && (!p2.city || lower(city) === lower(p2.city));
           return { loads: boardLoads().filter(({ head }) => at2(from, head.originState, head.originCity) && at2(to2, head.destState, head.destCity) && (!pickup || day2(head.pickupEarliest) === day2(pickup))).map(summary) };
         },
-        async cover({ id, rate: rate3 }) {
+        /** Everything on the board, so JARVIS can work out which load you mean. */
+        board() {
+          const p2 = paceStats(state.coverLog, state.settings, /* @__PURE__ */ new Date(), null);
+          return { version: BRIDGE_VERSION2, loads: boardLoads().map(full), brokers: state.settings.brokers || [], stats: { today: p2.today, week: p2.week, floor: p2.floor }, drafts: state.drafts.length };
+        },
+        async cover({ id, rate: rate3, carrier }) {
           const l = load(id);
           if (!l) return GONE;
           const title3 = titleOf(l.head);
-          await actions.coverGroup(l.head.id, { rate: rate3 || "", note: "Marked covered by voice (JARVIS)." });
+          const entry = await actions.coverGroup(l.head.id, { rate: rate3 || "", carrier: carrier ? { name: carrier } : void 0, note: "Marked covered by voice (JARVIS)." });
+          if (entry) undoStack.push({ label: `covering ${title3}`, entryId: entry.id });
           return { ok: true, title: title3 };
         },
-        async delete({ id }) {
+        async delete({ id, all }) {
+          if (all) {
+            const loads = boardLoads();
+            if (!loads.length) return { ok: false, error: "The board is already empty." };
+            undoStack.push({ label: "deleting the whole board", rows: copy(loads.flatMap((l2) => l2.members)), at: 0 });
+            await actions.deletePostings(loads.flatMap((l2) => l2.members.map((m2) => m2.id)));
+            return { ok: true, title: `${loads.length} load${loads.length === 1 ? "" : "s"}`, count: loads.length };
+          }
           const l = load(id);
           if (!l) return GONE;
           const title3 = titleOf(l.head);
+          remember(`deleting ${title3}`, l);
           await actions.deletePostings(l.members.map((m2) => m2.id));
           return { ok: true, title: title3 };
         },
-        async update({ id, rate: rate3, weight }) {
+        /** One row of the matrix, by its grid label ("B-C"). */
+        async deletePosting({ id, label: label2 }) {
+          const l = need2(id), row5 = l.members.find((m2) => lower(gridLabel(m2.variant)) === lower(label2));
+          if (!row5) return { ok: false, error: `${titleOf(l.head)} has no posting ${label2}.` };
+          if (row5.variant === "Original" && l.members.length > 1) return { ok: false, error: "A-A is the load itself. Say \u201Cdelete this load\u201D to remove all of it." };
+          remember(`deleting posting ${label2}`, l);
+          await actions.deletePostings([row5.id]);
+          return { ok: true, title: `${label2} (${row5.originCity}, ${row5.originState} to ${row5.destCity}, ${row5.destState})`, lane: [{ city: row5.originCity, state: row5.originState }, { city: row5.destCity, state: row5.destState }] };
+        },
+        async undo() {
+          const u = undoStack.pop();
+          if (!u) return { ok: false, error: "There is nothing to undo on Freight Signal." };
+          if (u.entryId) {
+            const n = await actions.restoreFromLog(u.entryId);
+            return n ? { ok: true, title: u.label } : { ok: false, error: "That cover is no longer in the Cover Log." };
+          }
+          const current4 = u.groupId ? state.postings.filter((p2) => lower(p2.groupId) === lower(u.groupId) || lower(p2.id) === lower(u.headId)) : [];
+          await actions.restorePostings(u.rows, current4.map((p2) => p2.id), u.at);
+          return { ok: true, title: u.label, id: u.headId || u.rows[0]?.id };
+        },
+        async update({ id, rate: rate3, clearRate, weight, pickup, pickupTime, delivery, deliveryTime, equip, equipText, priority, contact, broker, note: note2 }) {
           const l = load(id);
           if (!l) return GONE;
-          if (rate3) {
-            await actions.setTargetRate(l.members.map((m2) => m2.id), rate3);
+          remember(`the change to ${titleOf(l.head)}`, l);
+          const ids = l.members.map((m2) => m2.id);
+          if (clearRate) {
+            await actions.setTargetRate(ids, "");
+            await actions.clearDatRates(l.head.id);
+          } else if (rate3) {
+            await actions.setTargetRate(ids, rate3);
             const own = l.members.filter((m2) => Number(m2.datRate) > 0).map((m2) => m2.id);
             if (own.length) await actions.setDatRate(own, rate3);
           }
           if (weight) {
             await actions.updateGroup(l.head.id, { weight: String(weight) });
-            await actions.setLoadText(l.head.id, { details: reweigh(l.head.details, weight) });
+            await actions.setLoadText(l.head.id, { details: reweigh(need2(id).head.details, weight) });
           }
+          if (pickup) await actions.updateGroup(l.head.id, { pickupEarliest: pickup, pickupLatest: pickup });
+          if (pickup || pickupTime || delivery || deliveryTime) {
+            const before = originalLoadDetails(need2(id).members);
+            if (before.source !== "none") {
+              const next = retime(retime(before.text, "Pickup", { date: pickup, time: pickupTime }), "Delivery", { date: delivery, time: deliveryTime });
+              if (next !== before.text) await actions.setLoadText(l.head.id, { details: next });
+            }
+          }
+          if (equip || equipText) await actions.updateGroup(l.head.id, { equip: equip || equipFromText(equipText) });
+          if (priority) await actions.setPriority(l.head.id, priority);
+          if (contact) await actions.setContact(l.head.id, contact);
+          if (broker !== void 0 && broker !== null) await actions.setBroker(l.head.id, broker);
+          if (note2 !== void 0 && note2 !== null) await actions.setLoadText(l.head.id, { notes: note2 });
+          return { ok: true, title: titleOf(l.head), load: full(need2(id)) };
+        },
+        /**
+         * Rates on individual postings of one load ("add 2600 to A-C and C-A"). Only the postings you name carry that DAT rate; with a DAT rate on
+         * some postings, the others post without one (Freight Signal's own rule). `all` puts one rate on every posting; `clear` removes the rate.
+         */
+        async rates({ id, labels, rate: rate3, clear: clear3, all }) {
+          const l = need2(id);
+          remember(`the rates on ${titleOf(l.head)}`, l);
+          const want = (labels || []).map((x2) => String(x2).toUpperCase());
+          const label2 = (m2) => gridLabel(m2.variant) || "Single";
+          const rows = all || !want.length ? l.members : l.members.filter((m2) => want.includes(label2(m2)));
+          const missing = all ? [] : want.filter((w2) => !l.members.some((m2) => label2(m2) === w2));
+          if (!rows.length) return { ok: false, error: `${titleOf(l.head)} has no posting ${want.join(" or ")}. Its postings are ${l.members.map(label2).join(", ")}.` };
+          if (clear3) await actions.setDatRate(rows.map((m2) => m2.id), "");
+          else if (all) {
+            await actions.setTargetRate(l.members.map((m2) => m2.id), rate3);
+            await actions.clearDatRates(l.head.id);
+          } else await actions.setDatRate(rows.map((m2) => m2.id), rate3);
+          const after = need2(id), withRate = after.members.filter((m2) => Number(m2.datRate) > 0).length;
+          const note2 = !clear3 && !all && after.members.length > rows.length && state.settings.postTargetOnDat !== false ? `Only ${withRate} of ${after.members.length} postings carry a rate on DAT now; the others post without one.` : "";
+          return { ok: true, title: titleOf(l.head), set: rows.map(label2), missing, withRate, total: after.members.length, note: note2, load: full(after) };
+        },
+        /** A few board switches (System page), by name. */
+        async setting({ key, value }) {
+          const OK2 = {
+            postTargetOnDat: (v) => typeof v === "boolean",
+            postBroadEquip: (v) => typeof v === "boolean",
+            postExtended: (v) => typeof v === "boolean",
+            matrixLayout: (v) => v === "grid9" || v === "diag3",
+            matrixMode: (v) => v === "auto" || v === "ask"
+          };
+          if (!Object.hasOwn(OK2, key) || !OK2[key](value)) return { ok: false, error: "I can\u2019t change that setting by voice." };
+          await actions.savePrefs({ [key]: value });
+          return { ok: true, key, value };
+        },
+        async reprice({ id, step: step2 }) {
+          const l = need2(id);
+          remember(`the rate change on ${titleOf(l.head)}`, l);
+          const n = await actions.repriceGroup(l.head.id, step2);
+          return n ? { ok: true, title: titleOf(l.head), load: full(need2(id)) } : { ok: false, error: `${titleOf(l.head)} has no rate yet. Say \u201Cset the rate to \u2026\u201D first.` };
+        },
+        async confirmTarget({ id }) {
+          const l = need2(id);
+          await actions.confirmTarget(l.members.map((m2) => m2.id));
+          return { ok: true, title: titleOf(l.head), load: full(need2(id)) };
+        },
+        async datAvg({ id, rate: rate3 }) {
+          const l = need2(id);
+          await actions.setDatAvg(l.head.id, rate3);
+          return { ok: true, title: titleOf(l.head) };
+        },
+        async addBroker({ name }) {
+          return await actions.addBroker(name) ? { ok: true } : { ok: false, error: `${name} is already a broker tab.` };
+        },
+        async matrix({ id }) {
+          const l = need2(id);
+          const plan = actions.previewMatrix(l.head.id);
+          if (!plan.ok) return { ok: false, error: plan.error };
+          remember(`building the matrix for ${titleOf(l.head)}`, l);
+          await actions.createMatrix(l.head.id, plan);
+          return { ok: true, title: titleOf(l.head), count: need2(id).members.length };
+        },
+        async reshuffle({ id, wider }) {
+          const l = need2(id);
+          if (l.members.length < 2) return { ok: false, error: "That load has one posting. Say \u201Cbuild the matrix\u201D first." };
+          remember(`the reshuffle of ${titleOf(l.head)}`, l);
+          const res = await actions.reshuffleMatrix(l.head.id, wider ? { reach: 1.6, crossState: true } : {});
+          if (!res.ok) return res;
+          return { ok: true, title: titleOf(l.head), load: full(need2(id)) };
+        },
+        async outreach({ id, wave2 }) {
+          const l = need2(id);
+          const res = await actions.runOutreach(l.head.id, { wave2: !!wave2 });
+          if (!res) return GONE;
+          return { ok: true, title: titleOf(l.head), created: res.created, detail: res.error || res.detail, to: res.drafts.slice(0, 10).map((d2) => d2.to) };
+        },
+        async truckCheck({ id }) {
+          const l = need2(id);
+          const res = await actions.truckCheckForLoad(l.head.id);
+          return { ok: true, title: titleOf(l.head), created: res.created, detail: res.detail };
+        },
+        async laneScan() {
+          const r = await actions.runOutlookScan();
+          return { ok: true, created: r.drafts.length };
+        },
+        async rescue({ id, on: on2, maxRate, fast }) {
+          const l = need2(id), title3 = titleOf(l.head);
+          if (on2 === false) {
+            await actions.stopAutoRescue(l.head.id, "stopped");
+            return { ok: true, title: title3 };
+          }
+          const opts2 = { maxRate: maxRate || "", includeTeam: state.settings.rescueAskTeam !== false, pace: fast ? 2 : 1 };
+          const running2 = actions.autoRescueFor(l.head.id);
+          if (running2?.status === "active") {
+            if (maxRate || fast) await actions.updateAutoRescue(l.head.id, { ...maxRate ? { maxRate } : {}, ...fast ? { pace: 2 } : {} });
+            return { ok: true, title: title3, already: true };
+          }
+          return await actions.startAutoRescue(l.head.id, opts2) ? { ok: true, title: title3 } : GONE;
+        },
+        /** Carriers and open trucks that fit a load, best first. */
+        carriers({ id, phones }) {
+          const l = need2(id), head = l.head;
+          const pool = phones ? state.carriers.filter((c2) => String(c2.phone || "").trim()) : state.carriers;
+          const ranked = rankCarriers(head, pool, { ...carrierCtx(), requireEmail: false }).slice(0, 10);
+          const trucks = matchTrucksToLoad(head, activeTrucks(state.trucks), { zipMap: state.zip, now: Date.now() }).slice(0, 5);
+          const near3 = mapsCarriersNearUrl(head), dat = findTruckInfo(head);
+          return {
+            ok: true,
+            title: titleOf(head),
+            carriers: ranked.map((r) => ({ name: r.carrier.carrierName || r.carrier.email || r.carrier.mc, phone: r.carrier.phone || "", email: r.carrier.email || "", why: (r.reasons || []).slice(0, 2).join("; ") })),
+            trucks: trucks.map((m2) => ({ name: m2.truck.carrierName || m2.truck.email || m2.truck.mc || "Carrier", phone: m2.truck.phone || "", where: `${m2.truck.oCity || ""}, ${m2.truck.oState || ""}` })),
+            mapsUrl: near3 || "",
+            datUrl: dat.ok ? dat.url : ""
+          };
+        },
+        links({ id }) {
+          const head = need2(id).head, dat = findTruckInfo(head), rv = rateViewUrl(head);
+          return { ok: true, title: titleOf(head), findTrucks: dat.ok ? dat.url : "", rateView: rv.ok ? rv.url : "", maps: mapsCarriersNearUrl(head) || "", route: mapsRouteUrl(head) || "" };
+        },
+        details({ id }) {
+          const l = need2(id);
+          return { ok: true, title: titleOf(l.head), text: originalLoadDetails(l.members).text };
+        },
+        replies({ id }) {
+          const l = id ? need2(id) : null, ids = l && new Set(l.members.map((m2) => m2.id));
+          const list = state.inquiries.filter((q5) => !ids || ids.has(q5.postingId)).slice(-10).reverse();
+          return { ok: true, title: l ? titleOf(l.head) : "", replies: list.map((q5) => ({ from: q5.senderEmail, lane: `${q5.originCity}, ${q5.originState} to ${q5.destCity}, ${q5.destState}`, rate: q5.lastCarrierRate || "" })) };
+        },
+        async saveSpare({ id }) {
+          const l = need2(id);
+          await actions.saveSpareFromGroup(l.head.id);
           return { ok: true, title: titleOf(l.head) };
         },
         async posted({ ids }) {
@@ -30095,7 +30383,10 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
           return { ok: true };
         }
       };
-      CHANGES = /* @__PURE__ */ new Set(["add", "cover", "delete", "update", "posted"]);
+      CHANGES = /* @__PURE__ */ new Set(["rates", "setting", "add", "cover", "delete", "deletePosting", "undo", "update", "reprice", "confirmTarget", "datAvg", "addBroker", "matrix", "reshuffle", "outreach", "truckCheck", "laneScan", "rescue", "saveSpare", "posted"]);
+      FOLLOW = /* @__PURE__ */ new Set(["rates", "add", "update", "reprice", "reshuffle", "matrix", "outreach", "rescue", "undo", "deletePosting", "confirmTarget"]);
+      NOTICE = { rates: "posting rates set", add: "load added", cover: "marked covered", delete: "deleted", deletePosting: "posting deleted", undo: "undone", update: "load updated", reprice: "rate changed", reshuffle: "postings reshuffled", matrix: "matrix built", outreach: "outreach drafted", truckCheck: "truck check drafted", rescue: "Auto Rescue updated", posted: "marked posted" };
+      UI_OPS = /* @__PURE__ */ new Set(["view", "scroll", "click", "fill", "choose", "controls", "typeLoad", "appearance"]);
     }
   });
 
@@ -30421,8 +30712,8 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
   function renderChrome() {
     renderPace();
     {
-      const need2 = exceptionQueue(state.ledger).length;
-      document.title = (need2 ? `(${need2}) ` : "") + (current3 ? current3.label + " \xB7 " : "") + "FREIGHT SIGNAL by O.K. Mantz";
+      const need3 = exceptionQueue(state.ledger).length;
+      document.title = (need3 ? `(${need3}) ` : "") + (current3 ? current3.label + " \xB7 " : "") + "FREIGHT SIGNAL by O.K. Mantz";
     }
     const light = resolvedMode() === "light";
     const tb = document.getElementById("themebtn");
@@ -30744,7 +31035,7 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
       if (current3 && (current3.id === "system" || current3.id === "drafts")) render19();
     });
     initBridge();
-    startJarvisBridge();
+    startJarvisBridge({ ui: jarvisUi });
     startWeather();
     const tick = async () => {
       try {
@@ -30789,7 +31080,39 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {
     });
   }
-  var TABS, view6, nav, current3, tabFromHash, navOpenMem, SYNC_TEXT, renderPending, isTextual, rendering, renderAgain, renderQueued, scheduleRender, scrollKey, selectingText, selectionWait;
+  function jpick(list, query2, label2 = (x2) => x2.label) {
+    const n = jnorm(query2);
+    if (!n) return { none: true };
+    const rows = list.map((x2) => ({ x: x2, id: jnorm(x2.id), label: jnorm(label2(x2)) }));
+    let hit = rows.filter((r) => r.id === n || r.label === n);
+    if (!hit.length) hit = rows.filter((r) => r.label.startsWith(n) || r.id.startsWith(n));
+    if (!hit.length) hit = rows.filter((r) => r.label.includes(n) || n.includes(r.label) && r.label.length > 3);
+    if (hit.length === 1) return { ok: hit[0].x };
+    return hit.length ? { many: hit.map((r) => r.x) } : { none: true };
+  }
+  function jcontrols(scope, { act, text: text2 }) {
+    const want = jnorm(text2), wantAlt = jnorm(jsyn(text2)), wt2 = jtoks(wantAlt), out = [];
+    for (const el of scope.querySelectorAll(JCLICK)) {
+      if (el.disabled || el.getAttribute("aria-disabled") === "true") continue;
+      const label2 = jnorm(el.getAttribute("aria-label") || el.textContent || "") || jnorm(el.title);
+      const title3 = jnorm(el.title);
+      let score2 = 0;
+      if (act) score2 = el.getAttribute("data-act") === act ? 4 : 0;
+      else if (want) {
+        score2 = label2 === want ? 6 : label2 === wantAlt ? 5.5 : label2.startsWith(want) || label2.startsWith(wantAlt) ? 5 : ` ${label2} `.includes(` ${want} `) ? 4 : label2.includes(want) || title3.includes(want) ? 3 : 0;
+        if (!score2 && wt2.length) {
+          const lt2 = jtoks(`${label2} ${title3}`);
+          const hits = wt2.filter((w2) => lt2.some((l) => l === w2 || w2.length > 3 && jsim(w2, l) >= 0.75)).length;
+          if (hits === wt2.length) score2 = 2.5;
+          else if (wt2.length > 1 && hits / wt2.length >= 0.75) score2 = 1.5;
+        }
+      }
+      if (score2) out.push({ el, label: label2, score: score2 });
+    }
+    const top = Math.max(0, ...out.map((o) => o.score));
+    return out.filter((o) => o.score === top);
+  }
+  var TABS, view6, nav, current3, tabFromHash, navOpenMem, SYNC_TEXT, renderPending, isTextual, rendering, renderAgain, renderQueued, scheduleRender, scrollKey, selectingText, selectionWait, jnorm, jwait, jvisible, JBLOCK, JCLICK, JSYN, jsyn, jtoks, jsim, jitems, jarvisUi;
   var init_main = __esm({
     "js/main.js"() {
       init_dom();
@@ -30833,6 +31156,7 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
       init_celebrate();
       init_shortcuts();
       init_appearance();
+      init_profilepics();
       TABS = [
         { id: "home", label: "Home", icon: "home", group: "Workspace", page: home_exports },
         { id: "board", label: "Load Board", icon: "board", group: "Workspace", page: board_exports },
@@ -30904,6 +31228,254 @@ Nothing is sent. The drafts appear for you to review.`, "Create drafts");
         setTimeout(() => render19(), 400);
       });
       initAppearance({ read: readMirror, write: (a) => actions.savePrefs({ appearance: a, theme: resolvedMode(a) }) });
+      jnorm = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9$ ]+/g, " ").replace(/\s+/g, " ").trim();
+      jwait = (ms) => new Promise((r) => setTimeout(r, ms));
+      jvisible = (el) => !!(el.offsetParent || el.getClientRects().length) && getComputedStyle(el).visibility !== "hidden";
+      JBLOCK = /\b(?:delete|remove|trash|wipe|erase|reset|sign ?out|log ?out|clear all|discard|send)\b/i;
+      JCLICK = 'button, a[href], summary, [role="tab"], [role="menuitem"], [data-act]';
+      JSYN = [
+        [/\bgoogle maps?\b|\bmaps near\b|\bcompanies near\b|\btruck companies\b/, "truck companies near the pickup google maps"],
+        [/^(?:the )?map$|\bopen (?:the )?map\b|\blane map\b/, "open map lane pickup drop and route"],
+        [/\broute\b|\bmiles\b|\bdirections\b/, "route and miles"],
+        [/\bweather\b/, "weather at the pickup"],
+        [/\bfmcsa\b|\bsafer\b|\bcheck a carrier\b/, "check a carrier on fmcsa safer"],
+        [/\bdat\b.*\btrucks?\b|\bfind trucks on dat\b/, "dat find trucks"],
+        [/\bask (?:the )?team\b/, "ask the team for help"],
+        [/\bteam trucks\b/, "team trucks near the pickup"],
+        [/\btruck ?smarter\b|\btrucker path\b|\bother boards?\b/, "post to trucksmarter trucker path"],
+        [/\bcall list\b|\bphone list\b/, "call list"],
+        [/\btruck check\b|\bwho has a truck\b/, "truck check"]
+      ];
+      jsyn = (q5) => {
+        const n = jnorm(q5);
+        for (const [re2, to2] of JSYN) if (re2.test(n)) return to2;
+        return n;
+      };
+      jtoks = (s) => jnorm(s).split(" ").filter((w2) => w2 && !["the", "a", "an", "to", "of", "for", "on", "in", "and", "this", "that", "my", "button", "tab", "link", "menu", "option"].includes(w2));
+      jsim = (a, b2) => {
+        if (a === b2) return 1;
+        if (a.length < 4 || b2.length < 4) return 0;
+        const m2 = a.length, n = b2.length, d2 = Array.from({ length: m2 + 1 }, (_2, i) => [i, ...Array(n).fill(0)]);
+        for (let j2 = 1; j2 <= n; j2++) d2[0][j2] = j2;
+        for (let i = 1; i <= m2; i++) for (let j2 = 1; j2 <= n; j2++) d2[i][j2] = Math.min(d2[i - 1][j2] + 1, d2[i][j2 - 1] + 1, d2[i - 1][j2 - 1] + (a[i - 1] === b2[j2 - 1] ? 0 : 1));
+        return 1 - d2[m2][n] / Math.max(m2, n);
+      };
+      jitems = (menu2) => [...menu2.querySelectorAll('.menu-item, [role="menuitem"], button:not(summary)')].map((el) => (el.textContent || "").trim().replace(/\s+/g, " ")).filter(Boolean);
+      jarvisUi = {
+        page: () => current3 && current3.id || "",
+        notice: (text2) => toast("JARVIS: " + text2, "ok", 6e3),
+        /** Go to a page, a broker tab, or one load. */
+        async show({ page = "board", id, broker } = {}) {
+          if (page === "board") return showBoard({ id, broker });
+          if (TABS.some((t3) => t3.id === page)) location.hash = "#/" + page;
+        },
+        /** The board's search box, "Show" filter, sort order, broker tab and fold state. */
+        async view(args = {}) {
+          await setView(args);
+          await jwait(120);
+          return { ok: true };
+        },
+        /** Scroll the page: to 'top' / 'bottom', or dir 'up' / 'down' by `pages` screens, or to the first heading or card that says `text`. */
+        async scroll({ to: to2, dir, pages = 0.8, text: text2 } = {}) {
+          const box = document.getElementById("view");
+          if (!box) return { ok: false, error: "There is nothing to scroll." };
+          if (text2) {
+            const n = jnorm(text2);
+            const el = [...box.querySelectorAll("h1, h2, h3, h4, summary, .lanebox, .panel, label")].find((x2) => jnorm(x2.textContent).includes(n));
+            if (!el) return { ok: false, error: `I don't see \u201C${text2}\u201D on this page.` };
+            el.scrollIntoView({ block: "start", behavior: "smooth" });
+            return { ok: true };
+          }
+          if (to2 === "top") box.scrollTo({ top: 0, behavior: "smooth" });
+          else if (to2 === "bottom") box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+          else box.scrollBy({ top: (dir === "up" ? -1 : 1) * Math.round(box.clientHeight * pages), behavior: "smooth" });
+          return { ok: true };
+        },
+        /** Press a button, tab or menu item by its words (or its data-act), on the whole page or inside one load (`id` of a posting, or `key` of its card). */
+        async click({ text: text2, act, key, id } = {}) {
+          if (JBLOCK.test(text2 || "")) return { ok: false, error: "I never press delete, remove, reset, sign-out or send buttons myself. Say what you want and I will ask first, or press it yourself." };
+          const k2 = key || (id ? boxKeyFor(id) : "");
+          let scope = k2 && document.querySelector(`[data-key="${CSS.escape(k2)}"]`) || null;
+          if (!scope && k2) {
+            await showBoard({ id });
+            await jwait(250);
+            scope = document.querySelector(`[data-key="${CSS.escape(k2)}"]`);
+          }
+          scope = scope || document;
+          let found = jcontrols(scope, { act, text: text2 }).filter((f) => !JBLOCK.test(f.label));
+          let opened2 = null;
+          const visibleOnly = (list) => list.filter((f) => jvisible(f.el));
+          if (!visibleOnly(found).length) {
+            for (const d2 of scope.querySelectorAll("details.menu:not([open])")) {
+              d2.open = true;
+              const f2 = jcontrols(d2, { act, text: text2 }).filter((f) => !JBLOCK.test(f.label));
+              if (f2.length) {
+                found = f2;
+                opened2 = d2;
+                break;
+              }
+              d2.open = false;
+            }
+          }
+          if (!opened2) found = visibleOnly(found);
+          if (!found.length && scope !== document) {
+            scope.querySelectorAll("details:not([open]):not(.menu)").forEach((d2) => {
+              d2.open = true;
+            });
+            await jwait(120);
+            found = visibleOnly(jcontrols(scope, { act, text: text2 }).filter((f) => !JBLOCK.test(f.label)));
+          }
+          if (!found.length) {
+            const have = [...new Set([...scope.querySelectorAll(JCLICK)].filter(jvisible).map((el) => jnorm(el.getAttribute("aria-label") || el.textContent)).filter((x2) => x2 && x2.length < 48))].slice(0, 16);
+            return { ok: false, error: `I don't see a \u201C${text2 || act}\u201D button${scope === document ? " on this page" : " on that load"}.`, options: have };
+          }
+          const target = found[0];
+          target.el.scrollIntoView({ block: "center", behavior: "smooth" });
+          target.el.click();
+          await jwait(180);
+          const menu2 = target.el.matches("summary") ? target.el.closest("details") : null;
+          const items = menu2 && menu2.open ? jitems(menu2) : [];
+          return { ok: true, clicked: (target.el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 60) || target.label, label: target.label, others: found.length - 1, items };
+        },
+        /** List what is clickable: the choices inside a named menu or dropdown, or everything on the page or load. */
+        async controls({ text: text2, id, key } = {}) {
+          const k2 = key || (id ? boxKeyFor(id) : "");
+          const scope = k2 && document.querySelector(`[data-key="${CSS.escape(k2)}"]`) || document;
+          if (text2) {
+            const n = jnorm(text2);
+            const sel = [...scope.querySelectorAll("select")].find((el) => jvisible(el) && jnorm([el.getAttribute("aria-label"), el.title, el.closest("label")?.textContent, el.parentElement?.querySelector("span")?.textContent].filter(Boolean).join(" ")).includes(n));
+            if (sel) return { ok: true, name: text2, items: [...sel.options].map((o) => o.textContent.trim()).filter(Boolean) };
+            for (const d2 of scope.querySelectorAll("details.menu")) {
+              const sum = d2.querySelector("summary"), label2 = jnorm((sum.getAttribute("aria-label") || "") + " " + sum.textContent + " " + (sum.title || ""));
+              if (jcontrols(d2, { text: text2 }).some((f) => f.el === sum) || label2.includes(n)) {
+                const was = d2.open;
+                d2.open = true;
+                const items2 = jitems(d2);
+                d2.open = was;
+                if (items2.length) return { ok: true, name: (sum.textContent || text2).trim(), items: items2 };
+              }
+            }
+          }
+          const items = [...new Set([...scope.querySelectorAll(JCLICK)].filter(jvisible).map((el) => (el.getAttribute("aria-label") || el.textContent || "").trim().replace(/\s+/g, " ")).filter((x2) => x2 && x2.length < 60))];
+          return items.length ? { ok: true, name: "", items: items.slice(0, 40) } : { ok: false, error: `I don't see \u201C${text2}\u201D here.`, options: [] };
+        },
+        /** Pick a value in a dropdown found by its label ("equipment", "broker", "show"). Optionally inside one load. */
+        async choose({ label: label2, value, key, id } = {}) {
+          const k2 = key || (id ? boxKeyFor(id) : "");
+          const scope = k2 && document.querySelector(`[data-key="${CSS.escape(k2)}"]`) || document;
+          const n = jnorm(label2);
+          const sels = [...scope.querySelectorAll("select")].filter((el) => jvisible(el) && !el.disabled);
+          const tag = (el) => jnorm([el.getAttribute("aria-label"), el.title, el.closest("label")?.textContent, el.parentElement?.querySelector("span")?.textContent, el.name, el.id].filter(Boolean).join(" "));
+          let list = n ? sels.filter((el) => tag(el).includes(n)) : sels;
+          if (!list.length) list = sels.filter((el) => [...el.options].some((o) => jnorm(o.textContent).includes(jnorm(value))));
+          if (!list.length) return { ok: false, error: `I don't see a dropdown called \u201C${label2}\u201D.`, options: sels.map((el) => tag(el).slice(0, 40)).filter(Boolean).slice(0, 10) };
+          const v = jnorm(value), wt2 = jtoks(v);
+          for (const el of list) {
+            const opts2 = [...el.options].map((o) => ({ o, t: jnorm(o.textContent), val: jnorm(o.value) }));
+            let hit = opts2.filter((x2) => x2.t === v || x2.val === v);
+            if (!hit.length) hit = opts2.filter((x2) => x2.t.startsWith(v) || ` ${x2.t} `.includes(` ${v} `));
+            if (!hit.length) hit = opts2.filter((x2) => x2.t.includes(v) || v.length > 3 && v.includes(x2.t) && x2.t.length > 2);
+            if (!hit.length && wt2.length) hit = opts2.filter((x2) => wt2.every((w2) => jtoks(x2.t).some((l) => l === w2 || jsim(w2, l) >= 0.8)));
+            if (hit.length) {
+              el.scrollIntoView({ block: "center", behavior: "smooth" });
+              el.value = hit[0].o.value;
+              el.dispatchEvent(new Event("input", { bubbles: true }));
+              el.dispatchEvent(new Event("change", { bubbles: true }));
+              await jwait(120);
+              return { ok: true, label: tag(el).slice(0, 40) || label2, chose: hit[0].o.textContent.trim() };
+            }
+          }
+          return { ok: false, error: `\u201C${label2}\u201D has no choice called \u201C${value}\u201D.`, options: [...list[0].options].map((o) => o.textContent.trim()).filter(Boolean).slice(0, 14) };
+        },
+        /** Type into a box found by its label, placeholder or hint. Never a password box. */
+        async fill({ label: label2, value, key, id } = {}) {
+          const k2 = key || (id ? boxKeyFor(id) : "");
+          const scope = k2 && document.querySelector(`[data-key="${CSS.escape(k2)}"]`) || document;
+          const n = jnorm(label2);
+          const fields = [...scope.querySelectorAll("input, textarea, select")].filter((el2) => jvisible(el2) && el2.type !== "password" && el2.type !== "hidden" && el2.type !== "file" && !el2.disabled);
+          const text2 = (el2) => jnorm([el2.getAttribute("aria-label"), el2.placeholder, el2.title, el2.closest("label")?.textContent, el2.parentElement?.querySelector("span")?.textContent].filter(Boolean).join(" "));
+          const el = fields.find((f) => text2(f).includes(n));
+          if (!el) return { ok: false, error: `I don't see a box called \u201C${label2}\u201D on this page.` };
+          if (el.tagName === "SELECT") {
+            const opt = [...el.options].find((o) => jnorm(o.textContent).includes(jnorm(value)) || jnorm(o.value) === jnorm(value));
+            if (!opt) return { ok: false, error: `\u201C${label2}\u201D has no choice called \u201C${value}\u201D.` };
+            el.value = opt.value;
+          } else el.value = String(value ?? "");
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+          return { ok: true };
+        },
+        /** Type a lane or load into the board's paste box so you can watch it get read (nothing is added yet). */
+        async typeLoad({ text: text2 = "", clear: clear3 = false } = {}) {
+          if (location.hash !== "#/board") {
+            await showBoard();
+            await jwait(350);
+          }
+          const ta = document.querySelector("textarea.pastebox");
+          if (!ta) return { ok: false, error: "I can\u2019t find the paste box." };
+          ta.value = clear3 ? "" : String(text2);
+          ta.dispatchEvent(new Event("input", { bubbles: true }));
+          if (!clear3) {
+            ta.scrollIntoView({ block: "center", behavior: "smooth" });
+            ta.focus({ preventScroll: true });
+          }
+          return { ok: true };
+        },
+        /** Light / dark, skin, accent, background, animation, sidebar, text size, font and the profile picture ("icon"). */
+        async appearance(p2 = {}) {
+          const patch = {}, said = [], bad = [];
+          const choose = (key, list, q5, name, label2) => {
+            const r = jpick(list, q5, label2);
+            if (r.ok) {
+              patch[key] = r.ok.id;
+              said.push(`${name} ${r.ok.label || r.ok.id}`);
+            } else bad.push(r.many ? `\u201C${q5}\u201D could be ${r.many.slice(0, 4).map((x2) => x2.label || x2.id).join(", ")}` : `I don't have a ${name} called \u201C${q5}\u201D`);
+          };
+          if (p2.mode === "toggle") {
+            toggleMode();
+            said.push(resolvedMode() + " mode");
+          } else if (["dark", "light", "auto"].includes(p2.mode)) {
+            patch.mode = p2.mode;
+            said.push(p2.mode + " mode");
+          }
+          if (p2.skin) choose("skin", SKINS, p2.skin, "theme");
+          if (p2.accent) {
+            if (/^(?:auto|default|none)$/i.test(p2.accent)) {
+              patch.accent = "auto";
+              said.push("the theme\u2019s own accent");
+            } else choose("accent", ACCENTS, p2.accent, "accent colour");
+          }
+          if (p2.bg) {
+            if (/^(?:none|off|clean|plain|no background|blank)$/i.test(p2.bg)) {
+              patch.bg = "plain";
+              said.push("a clean background");
+            } else choose("bg", BACKGROUNDS.filter((b2) => b2.id !== "image" && b2.id !== "gradient"), p2.bg, "background");
+          }
+          if (p2.bgDim !== void 0) patch.dim = Math.max(0, Math.min(85, Number(p2.bgDim) || 0));
+          if (typeof p2.motion === "boolean") {
+            patch.motion = p2.motion;
+            said.push(p2.motion ? "animation on" : "animation off");
+          }
+          if (p2.sidebar === "full" || p2.sidebar === "compact") {
+            patch.sidebar = p2.sidebar;
+            said.push(p2.sidebar + " sidebar");
+          }
+          if (p2.size) choose("size", SIZES.map(([id, label2]) => ({ id, label: label2 })), p2.size, "text size");
+          if (p2.font) choose("font", FONTS.map(([id, label2]) => ({ id, label: label2 })), p2.font, "font");
+          if (Object.keys(patch).length) setAppearance(patch);
+          if (p2.pic !== void 0) {
+            const none = /^(?:none|initials?|letter|default|my initials?)$/i.test(String(p2.pic).trim()) || p2.pic === "";
+            const r = none ? { ok: { id: "", label: "your initials" } } : jpick(PIECES, p2.pic);
+            if (r.ok) {
+              await actions.savePrefs({ profile: { ...state.settings.profile || {}, pic: r.ok.id } });
+              renderChrome();
+              said.push("profile picture " + (r.ok.label || r.ok.id));
+            } else bad.push(r.many ? `\u201C${p2.pic}\u201D could be ${r.many.map((x2) => x2.label).join(", ")}` : `I don't have a picture called \u201C${p2.pic}\u201D. The choices are ${PIECES.map((x2) => x2.label).join(", ")}.`);
+          }
+          if (!said.length && bad.length) return { ok: false, error: bad[0] + "." };
+          return { ok: true, said, note: bad.join(". ") };
+        }
+      };
       window.addEventListener("error", (e) => toast("Unexpected error: " + e.message, "err", 8e3));
       window.addEventListener("unhandledrejection", (e) => toast("Unexpected error: " + (e.reason && e.reason.message || e.reason), "err", 8e3));
       boot();

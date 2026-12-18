@@ -16,8 +16,9 @@ import { findTruckInfo, rateViewUrl } from '../core/links.js';
 import { mapsCarriersNearUrl, mapsRouteUrl } from '../core/resources.js';
 import { paceStats } from '../core/coverlog.js';
 
+// 4: controls (list a menu), choose (dropdowns), click inside one load.
 // 3: per-posting rates, settings, and the on-screen helpers (view, scroll, click, fill, typeLoad, appearance).
-const BRIDGE_VERSION = 3;
+const BRIDGE_VERSION = 4;
 
 const CHANNEL = 'freight-signal-jarvis';
 const RATE_COL = DAT_COLUMNS.findIndex(c => c.key === 'datRate');
@@ -236,7 +237,7 @@ const OPS = {
     const label = m => gridLabel(m.variant) || 'Single';
     const rows = all || !want.length ? l.members : l.members.filter(m => want.includes(label(m)));
     const missing = all ? [] : want.filter(w => !l.members.some(m => label(m) === w));
-    if (!rows.length) return { ok: false, error: `${titleOf(l.head)} has no posting ${want.join(' or ')}.` };
+    if (!rows.length) return { ok: false, error: `${titleOf(l.head)} has no posting ${want.join(' or ')}. Its postings are ${l.members.map(label).join(', ')}.` };
     if (clear) await actions.setDatRate(rows.map(m => m.id), '');
     else if (all) { await actions.setTargetRate(l.members.map(m => m.id), rate); await actions.clearDatRates(l.head.id); }
     else await actions.setDatRate(rows.map(m => m.id), rate);
@@ -343,7 +344,7 @@ const FOLLOW = new Set(['rates', 'add', 'update', 'reprice', 'reshuffle', 'matri
 const NOTICE = { rates: 'posting rates set', add: 'load added', cover: 'marked covered', delete: 'deleted', deletePosting: 'posting deleted', undo: 'undone', update: 'load updated', reprice: 'rate changed', reshuffle: 'postings reshuffled', matrix: 'matrix built', outreach: 'outreach drafted', truckCheck: 'truck check drafted', rescue: 'Auto Rescue updated', posted: 'marked posted' };
 
 // These need the real screen (a visible tab). The hidden working copy answers them with a polite error.
-const UI_OPS = new Set(['view', 'scroll', 'click', 'fill', 'typeLoad', 'appearance']);
+const UI_OPS = new Set(['view', 'scroll', 'click', 'fill', 'choose', 'controls', 'typeLoad', 'appearance']);
 
 export function startJarvisBridge({ headless = false, ui = null } = {}) {
   if (!('BroadcastChannel' in globalThis)) return;

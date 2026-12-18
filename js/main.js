@@ -404,20 +404,45 @@ function jpick(list, query, label = (x) => x.label) {
   return hit.length ? { many: hit.map(r => r.x) } : { none: true };
 }
 
+// Words people say for the things on screen -> words the screen uses.
+const JSYN = [[/\bgoogle maps?\b|\bmaps near\b|\bcompanies near\b|\btruck companies\b/, 'truck companies near the pickup google maps'], [/^(?:the )?map$|\bopen (?:the )?map\b|\blane map\b/, 'open map lane pickup drop and route'],
+  [/\broute\b|\bmiles\b|\bdirections\b/, 'route and miles'], [/\bweather\b/, 'weather at the pickup'], [/\bfmcsa\b|\bsafer\b|\bcheck a carrier\b/, 'check a carrier on fmcsa safer'],
+  [/\bdat\b.*\btrucks?\b|\bfind trucks on dat\b/, 'dat find trucks'], [/\bask (?:the )?team\b/, 'ask the team for help'], [/\bteam trucks\b/, 'team trucks near the pickup'], [/\btruck ?smarter\b|\btrucker path\b|\bother boards?\b/, 'post to trucksmarter trucker path'],
+  [/\bcall list\b|\bphone list\b/, 'call list'], [/\btruck check\b|\bwho has a truck\b/, 'truck check']];
+const jsyn = (q) => { const n = jnorm(q); for (const [re, to] of JSYN) if (re.test(n)) return to; return n; };
+const jtoks = (s) => jnorm(s).split(' ').filter(w => w && !['the', 'a', 'an', 'to', 'of', 'for', 'on', 'in', 'and', 'this', 'that', 'my', 'button', 'tab', 'link', 'menu', 'option'].includes(w));
+const jsim = (a, b) => { // 0..1 for two words, forgiving of a letter or two
+  if (a === b) return 1; if (a.length < 4 || b.length < 4) return 0;
+  const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
+  for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return 1 - d[m][n] / Math.max(m, n);
+};
+
 function jcontrols(scope, { act, text }) {
-  const want = jnorm(text), out = [];
+  const want = jnorm(text), wantAlt = jnorm(jsyn(text)), wt = jtoks(wantAlt), out = [];
   for (const el of scope.querySelectorAll(JCLICK)) {
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') continue;
     const label = jnorm(el.getAttribute('aria-label') || el.textContent || '') || jnorm(el.title);
     const title = jnorm(el.title);
     let score = 0;
     if (act) score = el.getAttribute('data-act') === act ? 4 : 0;
-    else if (want) score = label === want ? 4 : label.startsWith(want) ? 3 : (` ${label} `).includes(` ${want} `) ? 2 : (label.includes(want) || title.includes(want)) ? 1 : 0;
+    else if (want) {
+      score = label === want ? 6 : label === wantAlt ? 5.5 : label.startsWith(want) || label.startsWith(wantAlt) ? 5 : (` ${label} `).includes(` ${want} `) ? 4 : (label.includes(want) || title.includes(want)) ? 3 : 0;
+      if (!score && wt.length) {
+        // every word you said is on the button (or sounds like a word on it): "google maps" -> "Truck companies near the pickup (Google Maps)"
+        const lt = jtoks(`${label} ${title}`);
+        const hits = wt.filter(w => lt.some(l => l === w || (w.length > 3 && jsim(w, l) >= .75))).length;
+        if (hits === wt.length) score = 2.5; else if (wt.length > 1 && hits / wt.length >= .75) score = 1.5;
+      }
+    }
     if (score) out.push({ el, label, score });
   }
   const top = Math.max(0, ...out.map(o => o.score));
   return out.filter(o => o.score === top);
 }
+/** What a menu holds: the words on each of its items. */
+const jitems = (menu) => [...menu.querySelectorAll('.menu-item, [role="menuitem"], button:not(summary)')].map(el => (el.textContent || '').trim().replace(/\s+/g, ' ')).filter(Boolean);
 
 const jarvisUi = {
   page: () => (current && current.id) || '',
@@ -449,36 +474,96 @@ const jarvisUi = {
     return { ok: true };
   },
 
-  /** Press a button, tab or menu item by its words (or its data-act), on the whole page or inside one load. */
-  async click({ text, act, key } = {}) {
+  /** Press a button, tab or menu item by its words (or its data-act), on the whole page or inside one load (`id` of a posting, or `key` of its card). */
+  async click({ text, act, key, id } = {}) {
     if (JBLOCK.test(text || '')) return { ok: false, error: 'I never press delete, remove, reset, sign-out or send buttons myself. Say what you want and I will ask first, or press it yourself.' };
-    const scope = (key && document.querySelector(`[data-key="${CSS.escape(key)}"]`)) || document;
-    let found = jcontrols(scope, { act, text });
-    let opened = [];
-    if (!found.length) {
-      // Menu items live inside closed "More" menus: open them one at a time, look, and close the ones that don't have it.
+    const k = key || (id ? board.boxKeyFor(id) : '');
+    let scope = (k && document.querySelector(`[data-key="${CSS.escape(k)}"]`)) || null;
+    if (!scope && k) { await board.showBoard({ id }); await jwait(250); scope = document.querySelector(`[data-key="${CSS.escape(k)}"]`); }
+    scope = scope || document;
+    let found = jcontrols(scope, { act, text }).filter(f => !JBLOCK.test(f.label));
+    let opened = null;
+    const visibleOnly = (list) => list.filter(f => jvisible(f.el));
+    if (!visibleOnly(found).length) {
+      // Menu items live inside closed menus: open them one at a time, look, and close the ones that don't have it.
       for (const d of scope.querySelectorAll('details.menu:not([open])')) {
         d.open = true;
-        found = jcontrols(d, { act, text });
-        if (found.length) { opened = [d]; break; }
+        const f2 = jcontrols(d, { act, text }).filter(f => !JBLOCK.test(f.label));
+        if (f2.length) { found = f2; opened = d; break; }
         d.open = false;
       }
     }
-    found = found.filter(f => !JBLOCK.test(f.label) && (opened.length || jvisible(f.el)));
+    if (!opened) found = visibleOnly(found);
+    if (!found.length && scope !== document) {
+      // the card may be folded: open it and look once more
+      scope.querySelectorAll('details:not([open]):not(.menu)').forEach(d => { d.open = true; });
+      await jwait(120);
+      found = visibleOnly(jcontrols(scope, { act, text }).filter(f => !JBLOCK.test(f.label)));
+    }
     if (!found.length) {
-      const have = [...new Set([...scope.querySelectorAll(JCLICK)].filter(jvisible).map(el => jnorm(el.getAttribute('aria-label') || el.textContent)).filter(x => x && x.length < 40))].slice(0, 14);
-      return { ok: false, error: `I don't see a “${text || act}” button on this page.`, options: have };
+      const have = [...new Set([...scope.querySelectorAll(JCLICK)].filter(jvisible).map(el => jnorm(el.getAttribute('aria-label') || el.textContent)).filter(x => x && x.length < 48))].slice(0, 16);
+      return { ok: false, error: `I don't see a “${text || act}” button${scope === document ? ' on this page' : ' on that load'}.`, options: have };
     }
     const target = found[0];
     target.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     target.el.click();
-    await jwait(150);
-    return { ok: true, label: target.label, others: found.length - 1 };
+    await jwait(180);
+    const menu = target.el.matches('summary') ? target.el.closest('details') : null;
+    const items = menu && menu.open ? jitems(menu) : [];
+    return { ok: true, clicked: (target.el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60) || target.label, label: target.label, others: found.length - 1, items };
+  },
+
+  /** List what is clickable: the choices inside a named menu or dropdown, or everything on the page or load. */
+  async controls({ text, id, key } = {}) {
+    const k = key || (id ? board.boxKeyFor(id) : '');
+    const scope = (k && document.querySelector(`[data-key="${CSS.escape(k)}"]`)) || document;
+    if (text) {
+      // a <select> by its label?
+      const n = jnorm(text);
+      const sel = [...scope.querySelectorAll('select')].find(el => jvisible(el) && jnorm([el.getAttribute('aria-label'), el.title, el.closest('label')?.textContent, el.parentElement?.querySelector('span')?.textContent].filter(Boolean).join(' ')).includes(n));
+      if (sel) return { ok: true, name: text, items: [...sel.options].map(o => o.textContent.trim()).filter(Boolean) };
+      // a menu by its name ("find trucks"): open it, read it, put it back
+      for (const d of scope.querySelectorAll('details.menu')) {
+        const sum = d.querySelector('summary'), label = jnorm((sum.getAttribute('aria-label') || '') + ' ' + sum.textContent + ' ' + (sum.title || ''));
+        if (jcontrols(d, { text }).some(f => f.el === sum) || label.includes(n)) { const was = d.open; d.open = true; const items = jitems(d); d.open = was; if (items.length) return { ok: true, name: (sum.textContent || text).trim(), items }; }
+      }
+    }
+    const items = [...new Set([...scope.querySelectorAll(JCLICK)].filter(jvisible).map(el => (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ')).filter(x => x && x.length < 60))];
+    return items.length ? { ok: true, name: '', items: items.slice(0, 40) } : { ok: false, error: `I don't see “${text}” here.`, options: [] };
+  },
+
+  /** Pick a value in a dropdown found by its label ("equipment", "broker", "show"). Optionally inside one load. */
+  async choose({ label, value, key, id } = {}) {
+    const k = key || (id ? board.boxKeyFor(id) : '');
+    const scope = (k && document.querySelector(`[data-key="${CSS.escape(k)}"]`)) || document;
+    const n = jnorm(label);
+    const sels = [...scope.querySelectorAll('select')].filter(el => jvisible(el) && !el.disabled);
+    const tag = (el) => jnorm([el.getAttribute('aria-label'), el.title, el.closest('label')?.textContent, el.parentElement?.querySelector('span')?.textContent, el.name, el.id].filter(Boolean).join(' '));
+    let list = n ? sels.filter(el => tag(el).includes(n)) : sels;
+    if (!list.length) list = sels.filter(el => [...el.options].some(o => jnorm(o.textContent).includes(jnorm(value))));
+    if (!list.length) return { ok: false, error: `I don't see a dropdown called “${label}”.`, options: sels.map(el => tag(el).slice(0, 40)).filter(Boolean).slice(0, 10) };
+    const v = jnorm(value), wt = jtoks(v);
+    for (const el of list) {
+      const opts = [...el.options].map(o => ({ o, t: jnorm(o.textContent), val: jnorm(o.value) }));
+      let hit = opts.filter(x => x.t === v || x.val === v);
+      if (!hit.length) hit = opts.filter(x => x.t.startsWith(v) || (` ${x.t} `).includes(` ${v} `));
+      if (!hit.length) hit = opts.filter(x => x.t.includes(v) || (v.length > 3 && v.includes(x.t) && x.t.length > 2));
+      if (!hit.length && wt.length) hit = opts.filter(x => wt.every(w => jtoks(x.t).some(l => l === w || jsim(w, l) >= .8)));
+      if (hit.length) {
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        el.value = hit[0].o.value;
+        el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+        await jwait(120);
+        return { ok: true, label: tag(el).slice(0, 40) || label, chose: hit[0].o.textContent.trim() };
+      }
+    }
+    return { ok: false, error: `“${label}” has no choice called “${value}”.`, options: [...list[0].options].map(o => o.textContent.trim()).filter(Boolean).slice(0, 14) };
   },
 
   /** Type into a box found by its label, placeholder or hint. Never a password box. */
-  async fill({ label, value, key } = {}) {
-    const scope = (key && document.querySelector(`[data-key="${CSS.escape(key)}"]`)) || document;
+  async fill({ label, value, key, id } = {}) {
+    const k = key || (id ? board.boxKeyFor(id) : '');
+    const scope = (k && document.querySelector(`[data-key="${CSS.escape(k)}"]`)) || document;
     const n = jnorm(label);
     const fields = [...scope.querySelectorAll('input, textarea, select')].filter(el => jvisible(el) && el.type !== 'password' && el.type !== 'hidden' && el.type !== 'file' && !el.disabled);
     const text = (el) => jnorm([el.getAttribute('aria-label'), el.placeholder, el.title, el.closest('label')?.textContent, el.parentElement?.querySelector('span')?.textContent].filter(Boolean).join(' '));
