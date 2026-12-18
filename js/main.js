@@ -352,7 +352,14 @@ async function boot() {
   setTimeout(maybeStartTour, 350);                        // first login only: the 60-second guided tour
   onBridge(() => { if (current && (current.id === 'system' || current.id === 'drafts')) render(); });
   initBridge();
-  startJarvisBridge();
+  // JARVIS shows you what it did: the right page, broker tab or load.
+  startJarvisBridge({ ui: {
+    async show({ page = 'board', id, broker } = {}) {
+      if (page === 'board') return board.showBoard({ id, broker });
+      if (TABS.some(t => t.id === page)) location.hash = '#/' + page;
+    },
+    notice: (text) => toast('JARVIS: ' + text, 'ok', 6000),
+  } });
   startWeather();
   // Housekeeping: retire loads past pickup, refresh the time-based flags and the pace tracker.
   const tick = async () => { try { const n = await actions.expireDue(); if (n) toast(`${n} load${n === 1 ? '' : 's'} past pickup moved to the Cover Log (Expired). You can restore them there.`, 'info', 8000); } catch (e) { console.error(e); } };

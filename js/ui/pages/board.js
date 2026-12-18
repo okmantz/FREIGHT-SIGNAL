@@ -605,6 +605,15 @@ export async function focusLoad(key) {
   if (location.hash === '#/board') await rerender(); else location.hash = '#/board';
 }
 
+/** JARVIS: bring a broker tab or one load into view, clearing any search or filter that would hide it. */
+export async function showBoard({ id, broker } = {}) {
+  filter = ''; quick = '';
+  brokerTab = broker === undefined || broker === null ? '__all' : broker;
+  const box = id ? laneBoxes(state.postings).find(b => b.members.some(m => m.id === id)) : null;
+  if (box) return focusLoad(box.key);
+  if (location.hash === '#/board') await rerender(); else location.hash = '#/board';
+}
+
 /** Called by main.js after the board is on screen. */
 export function afterRender() {
   if (!pendingKey) return;

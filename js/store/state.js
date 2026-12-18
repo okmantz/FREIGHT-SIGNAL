@@ -403,6 +403,15 @@ export const actions = {
     state.postings = state.postings.filter(p => !set.has(p.id));
     await savePostings(); emit(); return before - state.postings.length;
   },
+  /** Put earlier copies of a load's postings back (JARVIS "undo"): drops `removeIds`, then re-inserts `rows` where the load was. */
+  async restorePostings(rows, removeIds = [], at = -1) {
+    const drop = new Set([...removeIds, ...rows.map(r => r.id)]);
+    const first = state.postings.findIndex(p => drop.has(p.id));
+    state.postings = state.postings.filter(p => !drop.has(p.id));
+    const where = first >= 0 ? first : at >= 0 ? Math.min(at, state.postings.length) : state.postings.length;
+    state.postings.splice(where, 0, ...rows.map(r => JSON.parse(JSON.stringify(r))));
+    await savePostings(); emit(); return rows.length;
+  },
   async setPriority(id, priority) {
     const p = state.postings.find(x => x.id === id); if (!p) return;
     if (p.groupId) setGroupPriority(state.postings, p.groupId, priority, state.settings);
